@@ -12,28 +12,10 @@
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Earned</h1>
-    <p>Step 1: checking that your iPhone can do what the app needs.</p>
-    <p id="opened-from" class="notice"></p>
-
-    <section>
-      <h2>Saved data</h2>
-      <form id="note-form">
-        <label for="note">Type anything</label>
-        <input id="note" type="text" autocomplete="off" maxlength="100">
-        <button type="submit">Save</button>
-      </form>
-      <p id="note-status" role="status"></p>
-    </section>
-
-    <section>
-      <h2>Calendar alerts</h2>
-      <p>This makes two test events: one starting 35 minutes from now, and one at noon tomorrow. Each has an alert 30 minutes before.</p>
-      <button id="calendar-open" type="button">Way 1: open the file</button>
-      <button id="calendar-share" type="button" class="secondary">Way 2: use the share menu</button>
-      <p id="calendar-status" role="status"></p>
-    </section>
-  </main>
+  <nav aria-label="Main">
+    <a href="#/goals">Goals</a>
+    <a href="#/availability">Free time</a>
+  </nav>
+  <main id="screen"></main>
 </body>
 </html>

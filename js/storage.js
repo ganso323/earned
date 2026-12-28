@@ -6,13 +6,15 @@ const VERSION = 1;
 
 export function load(store = localStorage) {
   const text = store.getItem(KEY);
-  if (text === null) return { version: VERSION };
-
-  const data = JSON.parse(text);
+  const data = text === null ? { version: VERSION } : JSON.parse(text);
   if (data?.version !== VERSION) {
     throw new Error('This saved data is from a different version of Earned.');
   }
-  return data;
+  return {
+    version: VERSION,
+    availability: data.availability ?? {},
+    goals: data.goals ?? [],
+  };
 }
 
 export function save(data, store = localStorage) {

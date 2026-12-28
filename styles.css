@@ -7,6 +7,7 @@
   --field: #ffffff;
   --accent: #17603f;
   --on-accent: #ffffff;
+  --error: #a92b1f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -18,6 +19,7 @@
     --field: #1e2622;
     --accent: #82cfa5;
     --on-accent: #0f2519;
+    --error: #ffab9f;
   }
 }
 
@@ -34,7 +36,7 @@ main {
   max-width: 34rem;
   margin: 0 auto;
   /* env() keeps content clear of the iPhone's notch and home bar. */
-  padding: calc(1.5rem + env(safe-area-inset-top)) 1.25rem calc(2rem + env(safe-area-inset-bottom));
+  padding: 1.25rem 1.25rem calc(2rem + env(safe-area-inset-bottom));
 }
 
 h1 { margin: 0; font-size: 2rem; line-height: 1.2; }
@@ -74,3 +76,75 @@ button.secondary { background: transparent; color: var(--accent); }
 
 .notice, [role="status"] { color: var(--muted); }
 [role="status"] { min-height: 1.5em; margin: .75rem 0 0; }
+
+/* Navigation */
+nav {
+  display: flex;
+  gap: 1.5rem;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: calc(.5rem + env(safe-area-inset-top)) 1.25rem 0;
+}
+nav a { padding: .625rem 0; color: var(--muted); font-weight: 600; text-decoration: none; }
+nav a[aria-current] { color: var(--text); box-shadow: inset 0 -3px var(--accent); }
+
+a { color: var(--accent); }
+
+a.button {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  margin-top: 1rem;
+  border-radius: .5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Goals */
+.goal-list { margin: 1rem 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.goal-list a {
+  display: grid;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.goal-list span { color: var(--muted); }
+
+h1, dd { overflow-wrap: anywhere; }
+dl { margin: 1rem 0; }
+dt { color: var(--muted); }
+dd { margin: 0 0 1rem; font-weight: 600; }
+
+/* Forms */
+.field { margin: 1.25rem 0 0; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: .25rem; font-weight: 600; }
+.hint { margin: 0 0 .5rem; color: var(--muted); }
+.error { margin: .25rem 0 0; color: var(--error); }
+.error:empty { display: none; }
+input[aria-invalid="true"] { border-color: var(--error); }
+
+/* minmax(0, 1fr) stops iPhone date boxes from pushing past the edge. */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+input[type="date"], input[type="time"] { min-width: 0; appearance: none; -webkit-appearance: none; }
+input::-webkit-date-and-time-value { text-align: left; }
+form > button { margin-top: 1.75rem; }
+
+.time-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .5rem;
+}
+.time-row button { width: 2.75rem; margin: 0; padding: 0; font-size: 1.375rem; }
+.time-row input { padding-inline: .5rem; }
+.time-row input::-webkit-calendar-picker-indicator { margin-left: 0; }
+
+.copy-panel { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
+.check { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; margin: 0; font-weight: 400; }
+.check input { width: 1.375rem; min-height: 1.375rem; margin: 0; accent-color: var(--accent); }
