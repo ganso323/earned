@@ -7,7 +7,7 @@ import { remindersFor } from './reminders.js';
 import { buildCalendar, calendarChanges } from './calendar.js';
 import {
   checkGoal, checkLog, checkMissAnswers, checkRestart, createGoal, finish, finishLate, leavesRecord,
-  notDoneYet, restart, stateOf, unlock,
+  notDoneYet, restart, rewardTakenEarly, stateOf, unlock,
 } from './goals.js';
 import { checkNewPin, createLock, tryPin } from './pin.js';
 import { progressOf } from './progress.js';
@@ -364,6 +364,12 @@ test('Backup: damaged and unrelated files are refused', () => {
     Object.assign(backup.data.goals[0], damage);
     throws(() => readBackup(JSON.stringify(backup)));
   }
+});
+
+test('Miss: a reward taken early is remembered, and one given up is not', () => {
+  equal(rewardTakenEarly(restarted), 'NYE party');
+  equal(rewardTakenEarly(restart(missedGoal, { ...answers, tookReward: 'no' }, next, afterDue)), undefined);
+  equal(historyOf({ goals: [lateGoal], deletedGoals: [] }, afterDue).events.find(({ type }) => type === 'late').takenEarly, true);
 });
 
 const failed = results.filter((result) => !result.passed).length;

@@ -36,7 +36,7 @@ function linesFor(event) {
       ? `Hit. ${event.friend} unlocked: ${event.reward}`
       : `Hit. Unlocked without ${event.friend}: ${event.reward}`];
   }
-  if (event.type === 'late') return ['Finished late, with no reward'];
+  if (event.type === 'late') return [event.takenEarly ? 'Finished late, after taking the reward' : 'Finished late, with no reward'];
   if (event.type === 'deleted') return ['Deleted before finishing'];
   if (!event.answered) return [event.deleted ? 'Missed, then deleted without answering' : "Missed. You haven't answered the questions yet"];
   return [

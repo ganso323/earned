@@ -158,6 +158,9 @@ export function restart(goal, answers, { choice, done, hoursNeeded, due }, now) 
   };
 }
 
+// The reward you took without earning it, or nothing if you didn't take one.
+export const rewardTakenEarly = (goal) => goal.misses.find(({ tookReward }) => tookReward)?.reward;
+
 // Finishing a goal that lost its reward needs no PIN, because there's nothing to unlock.
 export const finishLate = (goal, now) => ({
   finishedAt: now.toISOString(),

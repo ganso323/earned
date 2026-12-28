@@ -1,6 +1,6 @@
 // Turns your goals into a history: what you hit, what you missed and what you took anyway.
 
-import { stateOf } from './goals.js';
+import { rewardTakenEarly, stateOf } from './goals.js';
 
 // Returns the totals, and a list of events with the newest first.
 export function historyOf({ goals, deletedGoals }, now) {
@@ -30,7 +30,7 @@ function eventsOf(goal, now) {
   if (state === 'hit') {
     events.push({ type: 'hit', name, reward, date: new Date(goal.unlockedAt), withFriend: goal.unlockedWithFriend, friend: goal.lock.friend });
   } else if (state === 'late') {
-    events.push({ type: 'late', name, date: new Date(goal.finishedAt) });
+    events.push({ type: 'late', name, date: new Date(goal.finishedAt), takenEarly: Boolean(rewardTakenEarly(goal)) });
   } else if (state === 'missed') {
     events.push({ type: 'missed', name, reward, date: new Date(goal.due), answered: false, deleted });
   } else if (deleted) {

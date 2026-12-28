@@ -67,7 +67,7 @@ function restoreSection() {
     try {
       const { data, savedAt } = readBackup(await file.text());
       panel.replaceChildren(askFirst(
-        `This backup has ${goalCount(data)} and was saved ${formatDateTime(savedAt)}. `
+        `This backup from ${formatDateTime(savedAt)} has ${goalCount(data)}. `
           + 'It replaces all your goals, history and free time on this phone.',
         'Replace my data',
         () => save(data),

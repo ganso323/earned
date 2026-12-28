@@ -2,7 +2,7 @@
 
 import { el, formatDateTime } from '../dom.js';
 import { load } from '../storage.js';
-import { stateOf } from '../goals.js';
+import { rewardTakenEarly, stateOf } from '../goals.js';
 import { progressOf } from '../progress.js';
 import { statusText } from './progress.js';
 
@@ -33,8 +33,13 @@ const goalList = (goals, now) => el('ul', { class: 'goal-list' }, ...goals.map((
     el('a', { href: `#/goal/${goal.id}` },
       el('strong', {}, goal.name),
       el('span', {}, `Due ${formatDateTime(goal.due)}`),
-      el('span', {}, goal.reward ? `Reward: ${goal.reward}` : 'No reward left'),
+      el('span', {}, rewardLine(goal)),
       el('span', {}, stateText(goal, now)))))));
+
+function rewardLine(goal) {
+  if (goal.reward) return `Reward: ${goal.reward}`;
+  return rewardTakenEarly(goal) ? 'Reward taken without earning it' : 'No reward left';
+}
 
 function stateText(goal, now) {
   const state = stateOf(goal, now);

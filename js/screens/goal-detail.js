@@ -2,7 +2,7 @@
 
 import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
-import { leavesRecord, stateOf } from '../goals.js';
+import { leavesRecord, rewardTakenEarly, stateOf } from '../goals.js';
 import { calendarChanges } from '../calendar.js';
 import { calendarSection } from './calendar.js';
 import { finishSection } from './finish.js';
@@ -52,11 +52,17 @@ function details(goal) {
   return el('dl', {},
     ...detail('Done means', goal.done),
     ...detail('Due', formatDateTime(goal.due)),
-    ...detail('Reward', goal.reward ? `${goal.reward}, ${formatDateTime(goal.rewardAt)}` : 'None. You lost it by missing the goal.'),
+    ...detail('Reward', rewardText(goal)),
     ...goal.misses.flatMap((miss) => detail('Missed', formatDateTime(miss.due))),
     ...(goal.lock && goal.reward ? detail('PIN held by', goal.lock.friend) : []),
     ...detail('Estimated work', formatHours(goal.hours)),
     ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`));
+}
+
+function rewardText(goal) {
+  if (goal.reward) return `${goal.reward}, ${formatDateTime(goal.rewardAt)}`;
+  const taken = rewardTakenEarly(goal);
+  return taken ? `${taken}, taken without earning it` : 'None. You lost it by missing the goal.';
 }
 
 function deleteSection(goal) {

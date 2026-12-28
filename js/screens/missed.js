@@ -14,8 +14,8 @@ export function missedSection(goalId, refresh) {
   function showQuestions() {
     section.replaceChildren(
       el('h2', {}, 'You missed this goal'),
-      el('p', {}, `It was due ${formatDateTime(goal.due)}.`
-        + (goal.reward ? ` You haven't earned this reward: ${goal.reward}.` : '')),
+      el('p', {}, `Due ${formatDateTime(goal.due)}`),
+      ...(goal.reward ? [el('p', {}, `You haven't earned your reward, "${goal.reward}".`)] : []),
       questions);
   }
 

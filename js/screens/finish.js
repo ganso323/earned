@@ -2,7 +2,7 @@
 
 import { el, formatDateTime } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
-import { finish, finishLate, notDoneYet, stateOf, unlock } from '../goals.js';
+import { finish, finishLate, notDoneYet, rewardTakenEarly, stateOf, unlock } from '../goals.js';
 import { tryPin } from '../pin.js';
 import { lockForm, pinPad } from './lock.js';
 import { missedSection } from './missed.js';
@@ -49,15 +49,20 @@ function hitView(goal) {
   return el('section', { class: 'result' },
     el('h2', {}, 'Reward unlocked'),
     el('p', { class: 'reward' }, goal.reward),
-    el('p', {}, `You finished on ${formatDateTime(goal.finishedAt)}. `
-      + (goal.unlockedWithFriend ? `${goal.lock.friend} checked it. You earned it.` : `Unlocked without ${goal.lock.friend}.`)));
+    el('p', {}, `Finished ${formatDateTime(goal.finishedAt)}`),
+    el('p', {}, goal.unlockedWithFriend
+      ? `${goal.lock.friend} checked it. You earned it.`
+      : `Unlocked without ${goal.lock.friend}.`));
 }
 
 function lateView(goal) {
   return el('section', { class: 'result' },
     el('h2', {}, 'Finished late'),
     el('p', { class: 'reward' }, goal.done),
-    el('p', {}, `You finished on ${formatDateTime(goal.finishedAt)}. No reward this time, but you didn't give up.`));
+    el('p', {}, `Finished ${formatDateTime(goal.finishedAt)}`),
+    el('p', {}, rewardTakenEarly(goal)
+      ? 'You took the reward before earning it, then finished the goal anyway.'
+      : "No reward this time, but you didn't give up."));
 }
 
 function waitingView(goal, store, error) {
@@ -103,7 +108,8 @@ function waitingView(goal, store, error) {
 
   return el('section', { class: 'result' },
     el('h2', {}, `Show ${friend} what you did`),
-    el('p', {}, `You said you finished on ${formatDateTime(goal.finishedAt)}. ${friend} decides if it meets this:`),
+    el('p', {}, `You said you finished ${formatDateTime(goal.finishedAt)}`),
+    el('p', {}, `${friend} decides if it meets this:`),
     el('p', { class: 'reward' }, goal.done),
     pad.element, error, button,
     el('div', { class: 'pair' },
