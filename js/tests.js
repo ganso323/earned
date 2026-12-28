@@ -1,7 +1,8 @@
 // Checks the app's rules. Open tests.html to run them.
 // Tests use a pretend store, so they never touch real saved data.
 
-import { load, save } from './storage.js';
+import { exportBackup, load, readBackup, save } from './storage.js';
+import { historyOf } from './history.js';
 import { remindersFor } from './reminders.js';
 import { buildCalendar, calendarChanges } from './calendar.js';
 import {
@@ -322,6 +323,47 @@ test('Miss: finishing later counts as late, and missing again is possible', () =
 });
 test('Delete: goals with a PIN or a miss leave a record', () => {
   equal([leavesRecord(goalNow), leavesRecord({ ...goalNow, lock }), leavesRecord(restarted)], [false, true, true]);
+});
+
+const hitGoal = { ...goalNow, lock, ...finish(morning), ...unlock(goalNow, true, morning) };
+const aloneGoal = { ...hitGoal, unlockedWithFriend: false };
+const lateGoal = { ...restarted, ...finishLate(restarted, afterDue) };
+const deletedAt = (goal, time) => ({ ...goal, deletedAt: time.toISOString() });
+const totalsFor = (goals, deletedGoals = []) => historyOf({ goals, deletedGoals }, afterDue).totals;
+const none = { hit: 0, withoutFriend: 0, missed: 0, unearned: 0, late: 0, deleted: 0 };
+
+test('History: goals hit, with and without your friend', () => {
+  equal(totalsFor([hitGoal, aloneGoal]), { ...none, hit: 2, withoutFriend: 1 });
+});
+test('History: a miss with the reward taken, then finished late', () => {
+  equal(totalsFor([lateGoal]), { ...none, missed: 1, unearned: 1, late: 1 });
+});
+test('History: a missed goal counts before you answer, and goals in progress do not', () => {
+  equal(historyOf({ goals: [goalNow], deletedGoals: [] }, afterDue).totals, { ...none, missed: 1 });
+  equal(historyOf({ goals: [goalNow], deletedGoals: [] }, morning).totals, none);
+});
+test('History: deleting early, deleting after a miss and deleting after a win', () => {
+  equal(totalsFor([], [deletedAt(goalNow, morning)]), { ...none, deleted: 1 });
+  equal(totalsFor([], [deletedAt(goalNow, afterDue)]), { ...none, missed: 1 });
+  equal(totalsFor([], [deletedAt(hitGoal, afterDue)]), { ...none, hit: 1 });
+});
+
+const fullStore = pretendStore();
+save({ availability: free, goals: [hitGoal, restarted], deletedGoals: [deletedAt(goalNow, morning)] }, fullStore);
+const backupText = exportBackup(morning, fullStore);
+test('Backup: everything comes back the same', () => {
+  equal(readBackup(backupText).data, load(fullStore));
+  equal(readBackup(backupText).savedAt, morning.toISOString());
+});
+test('Backup: damaged and unrelated files are refused', () => {
+  throws(() => readBackup(backupText.slice(0, -20)));
+  throws(() => readBackup('{"hello":"world"}'));
+  throws(() => readBackup('null'));
+  for (const damage of [{ due: 'soon' }, { hours: 'ten' }, { sessions: 'none' }, { logs: [{ hours: 2 }] }]) {
+    const backup = JSON.parse(backupText);
+    Object.assign(backup.data.goals[0], damage);
+    throws(() => readBackup(JSON.stringify(backup)));
+  }
 });
 
 const failed = results.filter((result) => !result.passed).length;

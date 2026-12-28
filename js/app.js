@@ -6,12 +6,16 @@ import { goalsScreen } from './screens/goals.js';
 import { newGoalScreen } from './screens/new-goal.js';
 import { goalDetailScreen } from './screens/goal-detail.js';
 import { availabilityScreen } from './screens/availability.js';
+import { historyScreen } from './screens/history.js';
+import { backupScreen } from './screens/backup.js';
 
 const screens = {
   goals: goalsScreen,
   new: newGoalScreen,
   goal: goalDetailScreen,
   availability: availabilityScreen,
+  history: historyScreen,
+  backup: backupScreen,
 };
 
 function show() {
@@ -24,12 +28,14 @@ function show() {
     content = [
       el('h1', {}, "Couldn't open this screen"),
       el('p', {}, `Your saved data has not been changed. ${error.message}`),
+      el('a', { class: 'button', href: '#/backup' }, 'Restore a backup'),
     ];
   }
   document.getElementById('screen').replaceChildren(...content);
 
   for (const link of document.querySelectorAll('nav a')) {
-    const isCurrent = link.hash === (name === 'availability' ? '#/availability' : '#/goals');
+    const hasOwnLink = ['availability', 'history', 'backup'].includes(name);
+    const isCurrent = link.hash === (hasOwnLink ? `#/${name}` : '#/goals');
     if (isCurrent) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }

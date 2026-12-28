@@ -182,3 +182,18 @@ button:disabled { opacity: .6; }
 /* Missed goals */
 .missed { border-color: var(--error); }
 [hidden] { display: none; }
+
+/* History */
+.totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem .75rem; }
+.totals div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.totals dt { line-height: 1.3; }
+.totals dd { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+.history { margin: 1.5rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.history li { display: grid; padding: 1rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.history .hint { margin: 0; }
+
+/* Backup */
+input[type="file"] { padding: .625rem; }
+button.danger { border-color: var(--error); background: transparent; color: var(--error); }
+.ask { margin-top: 1rem; }
+.ask .warning { margin-top: 0; }
