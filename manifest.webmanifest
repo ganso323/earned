@@ -1,0 +1,9 @@
+{
+  "name": "Earned",
+  "short_name": "Earned",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f4",
+  "theme_color": "#17603f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
