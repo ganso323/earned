@@ -13,8 +13,11 @@ export function load(store = localStorage) {
   return {
     version: VERSION,
     availability: data.availability ?? {},
-    // Goals made in earlier versions may not have these lists yet.
-    goals: (data.goals ?? []).map((goal) => ({ sessions: [], calendar: [], logs: [], ...goal })),
+    // Goals made in earlier versions may not have these yet.
+    goals: (data.goals ?? []).map((goal) => (
+      { sessions: [], calendar: [], logs: [], misses: [], hoursAtStart: 0, ...goal })),
+    // Deleted goals that history still needs to show.
+    deletedGoals: data.deletedGoals ?? [],
   };
 }
 

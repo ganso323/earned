@@ -11,7 +11,7 @@ export function goalsScreen() {
   const now = new Date();
   const hasFreeTime = Object.values(availability).some((times) => times.length > 0);
   const sorted = [...goals].sort((a, b) => a.due.localeCompare(b.due));
-  const finished = sorted.filter((goal) => stateOf(goal, now) === 'hit');
+  const finished = sorted.filter((goal) => ['hit', 'late'].includes(stateOf(goal, now)));
   const current = sorted.filter((goal) => !finished.includes(goal));
 
   return [
@@ -33,12 +33,14 @@ const goalList = (goals, now) => el('ul', { class: 'goal-list' }, ...goals.map((
     el('a', { href: `#/goal/${goal.id}` },
       el('strong', {}, goal.name),
       el('span', {}, `Due ${formatDateTime(goal.due)}`),
-      el('span', {}, `Reward: ${goal.reward}`),
+      el('span', {}, goal.reward ? `Reward: ${goal.reward}` : 'No reward left'),
       el('span', {}, stateText(goal, now)))))));
 
 function stateText(goal, now) {
   const state = stateOf(goal, now);
   if (state === 'hit') return goal.unlockedWithFriend ? 'Reward unlocked' : `Unlocked without ${goal.lock.friend}`;
+  if (state === 'late') return 'Finished late';
+  if (state === 'missed') return 'Missed. Open it to decide what happens next.';
   if (state === 'waiting') return `Waiting for ${goal.lock.friend} to check`;
   return statusText(progressOf(goal, now));
 }

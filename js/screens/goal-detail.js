@@ -2,7 +2,7 @@
 
 import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
-import { stateOf } from '../goals.js';
+import { leavesRecord, stateOf } from '../goals.js';
 import { calendarChanges } from '../calendar.js';
 import { calendarSection } from './calendar.js';
 import { finishSection } from './finish.js';
@@ -22,13 +22,18 @@ export function goalDetailScreen(id, refresh) {
   const finish = finishSection(id, refresh);
   const state = stateOf(goal, new Date());
 
-  if (state === 'hit') {
+  if (state === 'hit' || state === 'late') {
     const eventsToDelete = calendarChanges(goal, new Date()).toDelete.length > 0;
     return [
       title, finish, details(goal),
       ...(eventsToDelete ? [calendarSection(id).section] : []),
       deleteSection(goal),
     ];
+  }
+
+  // You can still log hours you worked before the due time.
+  if (state === 'missed') {
+    return [title, finish, details(goal), progressSection(id, () => {}).section, deleteSection(goal)];
   }
 
   // Each part redraws the others that depend on it.
@@ -47,8 +52,9 @@ function details(goal) {
   return el('dl', {},
     ...detail('Done means', goal.done),
     ...detail('Due', formatDateTime(goal.due)),
-    ...detail('Reward', `${goal.reward}, ${formatDateTime(goal.rewardAt)}`),
-    ...(goal.lock ? detail('PIN held by', goal.lock.friend) : []),
+    ...detail('Reward', goal.reward ? `${goal.reward}, ${formatDateTime(goal.rewardAt)}` : 'None. You lost it by missing the goal.'),
+    ...goal.misses.flatMap((miss) => detail('Missed', formatDateTime(miss.due))),
+    ...(goal.lock && goal.reward ? detail('PIN held by', goal.lock.friend) : []),
     ...detail('Estimated work', formatHours(goal.hours)),
     ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`));
 }
@@ -62,9 +68,20 @@ function deleteSection(goal) {
     const events = calendar.some(({ end }) => new Date(end) > new Date())
       ? ' Its events will stay in your calendar until you delete them there.'
       : '';
-    if (!confirm(`Delete "${goal.name}"? You can't undo this.${events}`)) return;
+    const isFinished = ['hit', 'late'].includes(stateOf(goal, new Date()));
+    const record = !leavesRecord(goal) ? ''
+      : isFinished ? ' It will stay in your history.'
+      : ' Your history will show it as deleted before finishing.';
+    if (!confirm(`Delete "${goal.name}"? You can't undo this.${record}${events}`)) return;
     try {
-      save({ ...data, goals: data.goals.filter(({ id }) => id !== goal.id) });
+      const latest = data.goals.find(({ id }) => id === goal.id);
+      save({
+        ...data,
+        goals: data.goals.filter(({ id }) => id !== goal.id),
+        deletedGoals: leavesRecord(latest)
+          ? [...data.deletedGoals, { ...latest, sessions: [], calendar: [], deletedAt: new Date().toISOString() }]
+          : data.deletedGoals,
+      });
       location.hash = '#/goals';
     } catch (error) {
       status.textContent = `Couldn't delete this goal. ${error.message}`;

@@ -4,7 +4,10 @@
 import { load, save } from './storage.js';
 import { remindersFor } from './reminders.js';
 import { buildCalendar, calendarChanges } from './calendar.js';
-import { checkGoal, checkLog, createGoal, finish, notDoneYet, stateOf, unlock } from './goals.js';
+import {
+  checkGoal, checkLog, checkMissAnswers, checkRestart, createGoal, finish, finishLate, leavesRecord,
+  notDoneYet, restart, stateOf, unlock,
+} from './goals.js';
 import { checkNewPin, createLock, tryPin } from './pin.js';
 import { progressOf } from './progress.js';
 import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes } from './schedule.js';
@@ -41,12 +44,12 @@ const session = {
 };
 const calendarFor = ({ title = 'Build my app' } = {}) => buildCalendar(remindersFor({ id: 'one', name: title }, [session]), now);
 
-test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [] }));
+test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [], deletedGoals: [] }));
 
 test('Storage returns what was saved', () => {
   const store = pretendStore();
   save({ availability: {}, goals: [{ id: 'one' }] }, store);
-  equal(load(store).goals, [{ sessions: [], calendar: [], logs: [], id: 'one' }]);
+  equal(load(store).goals, [{ sessions: [], calendar: [], logs: [], misses: [], hoursAtStart: 0, id: 'one' }]);
 });
 
 test('Storage refuses damaged data', () => throws(() => load(pretendStore('{oops'))));
@@ -167,7 +170,7 @@ test('Session change: ending at 00:00 means that night', () => {
   equal(sessionFrom('2026-12-31', '22:00', '00:00'), { start: '2026-12-31T22:00', end: '2027-01-01T00:00' });
 });
 test('Storage: goals from step 2 gain the missing lists', () => {
-  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], calendar: [], logs: [], id: 'old' }]);
+  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], calendar: [], logs: [], misses: [], hoursAtStart: 0, id: 'old' }]);
 });
 
 const slot = (day, hour) => ({ start: `2026-12-${day}T${hour}:00`, end: `2026-12-${day}T${hour + 1}:00` });
@@ -277,6 +280,48 @@ test('Finish: "not done yet" goes back to active, or missed after the due time',
 test('Finish: unlocking drops future sessions and records how it was unlocked', () => {
   const result = unlock(goalNow, false, new Date(2026, 11, 29, 9));
   equal([result.sessions.length, result.unlockedWithFriend], [2, false]);
+});
+
+const answers = { why: 'Too busy', tookReward: 'yes', worthIt: 'Friends are visiting' };
+const missedGoal = { ...goalNow, logs: logs(4) };
+const next = { choice: 'sessions', done: example.done, hoursNeeded: '6', due: '2027-01-05T18:00' };
+
+test('Miss: every question needs an answer', () => {
+  equal(checkMissAnswers(answers, true), {});
+  equal(Object.keys(checkMissAnswers({ why: '', tookReward: '', worthIt: '' }, true)), ['why', 'tookReward']);
+  equal(Object.keys(checkMissAnswers({ ...answers, worthIt: ' ' }, true)), ['worthIt']);
+  equal(checkMissAnswers({ ...answers, tookReward: 'no', worthIt: '' }, true), {});
+});
+test('Miss: after the reward is lost, only the first question is asked', () => {
+  equal(checkMissAnswers({ why: 'Ill', tookReward: '', worthIt: '' }, false), {});
+});
+test('Miss: a new due date must be in the future', () => {
+  equal(checkRestart(next, missedGoal, afterDue), {});
+  equal(Object.keys(checkRestart({ ...next, due: '2026-12-31T18:00' }, missedGoal, afterDue)), ['due']);
+});
+test('Miss: cutting the scope needs a different "done" and fewer hours', () => {
+  equal(Object.keys(checkRestart({ ...next, choice: 'scope' }, missedGoal, afterDue)), ['done', 'hoursNeeded']);
+  equal(checkRestart({ ...next, choice: 'scope', done: 'One path works', hoursNeeded: '3' }, missedGoal, afterDue), {});
+});
+const restarted = restart(missedGoal, answers, next, afterDue);
+test('Miss: the reward is gone and the miss is recorded', () => {
+  equal([restarted.reward, restarted.rewardAt, restarted.sessions, restarted.hours], [null, null, [], 10]);
+  const { reward, tookReward, why, worthIt, logged, due } = restarted.misses[0];
+  equal({ reward, tookReward, why, worthIt, logged, due },
+    { reward: 'NYE party', tookReward: true, ...{ why: answers.why, worthIt: answers.worthIt }, logged: 4, due: example.due });
+});
+test('Miss: you restart on track, and a new missed session counts', () => {
+  equal(stateOf(restarted, afterDue), 'active');
+  const withSession = { ...restarted, sessions: [{ start: '2027-01-02T12:00', end: '2027-01-02T14:00' }] };
+  equal([progressOf(withSession, afterDue).behind, progressOf(withSession, new Date(2027, 0, 2, 15)).behind], [0, 2]);
+});
+test('Miss: finishing later counts as late, and missing again is possible', () => {
+  equal(stateOf({ ...restarted, ...finishLate(restarted, afterDue) }, afterDue), 'late');
+  equal(stateOf(restarted, new Date(2027, 0, 6)), 'missed');
+  equal(restart(restarted, answers, next, afterDue).misses.map(({ tookReward }) => tookReward), [true, false]);
+});
+test('Delete: goals with a PIN or a miss leave a record', () => {
+  equal([leavesRecord(goalNow), leavesRecord({ ...goalNow, lock }), leavesRecord(restarted)], [false, true, true]);
 });
 
 const failed = results.filter((result) => !result.passed).length;

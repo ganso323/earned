@@ -10,7 +10,8 @@ export function progressOf(goal, now) {
   const left = hoursLeft(goal);
 
   // On track means you've logged at least the hours of the sessions that are over.
-  const expected = totalHours(goal.sessions.filter(({ end }) => new Date(end) <= now));
+  // After a miss, that's on top of the hours you had logged when you restarted.
+  const expected = goal.hoursAtStart + totalHours(goal.sessions.filter(({ end }) => new Date(end) <= now));
   const behind = Math.max(0, Math.min(expected, goal.hours) - done);
 
   return {

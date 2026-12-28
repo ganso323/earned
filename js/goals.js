@@ -53,6 +53,8 @@ export function createGoal(input, id, now) {
     lock: null,
     finishedAt: null,
     unlockedAt: null,
+    hoursAtStart: 0,
+    misses: [],
     createdAt: now.toISOString(),
   };
 }
@@ -73,9 +75,10 @@ export function checkLog({ date, hours }, now) {
 // 'waiting' - you said you finished in time, and your friend hasn't checked yet
 // 'hit'     - the reward is unlocked
 // 'missed'  - the due time passed before you finished
+// 'late'    - you missed it, then finished it without a reward
 export function stateOf(goal, now) {
   if (goal.unlockedAt) return 'hit';
-  if (goal.finishedAt) return 'waiting';
+  if (goal.finishedAt) return goal.reward ? 'waiting' : 'late';
   return new Date(goal.due) <= now ? 'missed' : 'active';
 }
 
@@ -92,3 +95,74 @@ export const unlock = (goal, withFriend, now) => ({
   unlockedWithFriend: withFriend,
   sessions: goal.sessions.filter(({ start }) => new Date(start) <= now),
 });
+
+// After a miss, the reward is gone and you choose how to carry on:
+// 'scope'    - make the goal smaller
+// 'sessions' - keep the goal and book new sessions
+// Either way there's a new due date.
+
+// Checks your answers about the miss. hadReward is false if the reward was lost in an earlier miss.
+export function checkMissAnswers({ why, tookReward, worthIt }, hadReward) {
+  const errors = {};
+  if (!why.trim()) errors.why = 'Say why you missed it.';
+  if (hadReward && !tookReward) errors.tookReward = 'Choose yes or no.';
+  if (hadReward && tookReward === 'yes' && !worthIt.trim()) errors.worthIt = 'Say why it is worth it.';
+  return errors;
+}
+
+export function checkRestart({ choice, done, hoursNeeded, due }, goal, now) {
+  const errors = {};
+  const hoursError = checkHours(hoursNeeded, 1000);
+  if (hoursError) errors.hoursNeeded = hoursError;
+
+  if (choice === 'scope') {
+    if (!done.trim() || done.trim() === goal.done) errors.done = 'Describe a smaller version of "done".';
+    const left = hoursLeft(goal);
+    if (!hoursError && left > 0 && Number(hoursNeeded) >= left) {
+      errors.hoursNeeded = `A smaller goal needs less than the ${left} hours you had left.`;
+    }
+  }
+
+  if (!due) errors.due = 'Choose a new due date and time.';
+  else if (new Date(due) <= now) errors.due = 'The new due date must be in the future.';
+  return errors;
+}
+
+// Records the miss and gives the goal a fresh start with no reward.
+export function restart(goal, answers, { choice, done, hoursNeeded, due }, now) {
+  const logged = loggedHours(goal);
+  const miss = {
+    due: goal.due,
+    done: goal.done,
+    hours: goal.hours,
+    logged,
+    why: answers.why.trim(),
+    reward: goal.reward,
+    tookReward: Boolean(goal.reward) && answers.tookReward === 'yes',
+    worthIt: goal.reward && answers.tookReward === 'yes' ? answers.worthIt.trim() : '',
+    choice,
+    answeredAt: now.toISOString(),
+  };
+  return {
+    ...goal,
+    done: choice === 'scope' ? done.trim() : goal.done,
+    hours: logged + Number(hoursNeeded),
+    due,
+    reward: null,
+    rewardAt: null,
+    finishedAt: null,
+    sessions: [],
+    // Progress counts from here, so sessions from before the miss don't matter any more.
+    hoursAtStart: logged,
+    misses: [...goal.misses, miss],
+  };
+}
+
+// Finishing a goal that lost its reward needs no PIN, because there's nothing to unlock.
+export const finishLate = (goal, now) => ({
+  finishedAt: now.toISOString(),
+  sessions: goal.sessions.filter(({ start }) => new Date(start) <= now),
+});
+
+// Goals your friend was part of, or that you already missed, leave a record when deleted.
+export const leavesRecord = (goal) => Boolean(goal.lock) || goal.misses.length > 0;
