@@ -164,3 +164,10 @@ button.small { width: auto; min-height: 2.75rem; margin: 0; padding: 0 .75rem; }
 h3 { margin: 1rem 0 0; font-size: 1.0625rem; }
 progress { display: block; width: 100%; height: .75rem; margin: .75rem 0 .5rem; accent-color: var(--accent); }
 .stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin: 0 0 1.25rem; }
+
+/* Friend's PIN and the result */
+.pin { -webkit-text-security: disc; letter-spacing: .25em; }
+.result { padding: 1.25rem; border: 2px solid var(--accent); border-radius: .75rem; }
+.reward { font-size: 1.375rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.list-title { margin-top: 2.5rem; }
+button:disabled { opacity: .6; }

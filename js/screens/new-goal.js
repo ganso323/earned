@@ -1,15 +1,18 @@
-// The form for a new goal.
+// The form for a new goal, followed by the screen where your friend sets a PIN.
 
 import { el, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
 import { checkGoal, createGoal } from '../goals.js';
 import { planSessions } from '../schedule.js';
+import { lockForm } from './lock.js';
 import { addIds } from './sessions.js';
 
-export function newGoalScreen() {
-  const status = el('p', { role: 'status', class: 'error' });
+const NEXT = "Next: friend's PIN";
 
-  const createButton = el('button', { type: 'submit' }, 'Create goal');
+export function newGoalScreen() {
+  const page = el('div', {});
+  const status = el('p', { role: 'status', class: 'error' });
+  const nextButton = el('button', { type: 'submit' }, NEXT);
   let warned = false;
 
   const form = el('form', { novalidate: true, onsubmit: submit, oninput: clearWarning },
@@ -23,7 +26,7 @@ export function newGoalScreen() {
       field('sessionHours', 'Hours per session', { ...hoursInput(), value: 2 }),
       field('dailyHours', 'Most hours a day', { ...hoursInput(), value: 4 })),
     status,
-    createButton);
+    nextButton);
 
   function readForm() {
     const values = Object.fromEntries(new FormData(form));
@@ -34,6 +37,11 @@ export function newGoalScreen() {
     return { ...values, due: joined('due'), rewardAt: joined('rewardAt') };
   }
 
+  const plan = (goal, data, now) => planSessions({
+    goal, availability: data.availability, now,
+    otherSessions: data.goals.flatMap((other) => other.sessions),
+  });
+
   function submit(event) {
     event.preventDefault();
     const now = new Date();
@@ -42,38 +50,47 @@ export function newGoalScreen() {
     showErrors(errors);
     if (Object.keys(errors).length) return;
 
-    try {
-      const goal = createGoal(input, crypto.randomUUID(), now);
-      const data = load();
-      const { sessions, hoursShort } = planSessions({
-        goal, availability: data.availability, now,
-        otherSessions: data.goals.flatMap((other) => other.sessions),
-      });
-      if (hoursShort && !warned) {
-        warn(goal.hours, hoursShort);
-        return;
-      }
-      goal.sessions = addIds(sessions);
-      save({ ...data, goals: [...data.goals, goal] });
-      // replace() means the back gesture won't return to a finished form.
-      location.replace(`#/goal/${goal.id}`);
-    } catch (error) {
-      status.textContent = `Couldn't save your goal. ${error.message}`;
+    const goal = createGoal(input, crypto.randomUUID(), now);
+    const { hoursShort } = plan(goal, load(), now);
+    if (hoursShort && !warned) {
+      warn(goal.hours, hoursShort);
+      return;
     }
+    showLock(goal);
   }
 
-  // The first tap warns you. Tapping again creates the goal anyway.
+  // The goal is only saved once your friend has set the PIN.
+  function showLock(goal) {
+    page.replaceChildren(
+      el('h1', {}, "Friend's PIN"),
+      lockForm(goal, (lock) => {
+        const data = load();
+        const { sessions } = plan(goal, data, new Date());
+        save({ ...data, goals: [...data.goals, { ...goal, lock, sessions: addIds(sessions) }] });
+        // replace() means the back gesture won't return to a finished form.
+        location.replace(`#/goal/${goal.id}`);
+      }),
+      el('button', { type: 'button', class: 'secondary', onclick: showForm }, 'Back to the goal'));
+    scrollTo(0, 0);
+  }
+
+  function showForm() {
+    page.replaceChildren(el('h1', {}, 'New goal'), form);
+    scrollTo(0, 0);
+  }
+
+  // The first tap warns you. Tapping again continues anyway.
   function warn(hours, hoursShort) {
     warned = true;
     status.textContent = `Only ${hours - hoursShort} of ${formatHours(hours)} fit in your free time before the due date. `
-      + `You're ${formatHours(hoursShort)} short. Change the goal above, or create it anyway.`;
-    createButton.textContent = 'Create anyway';
+      + `You're ${formatHours(hoursShort)} short. Change the goal above, or continue anyway.`;
+    nextButton.textContent = 'Continue anyway';
   }
 
   function clearWarning() {
     warned = false;
     status.textContent = '';
-    createButton.textContent = 'Create goal';
+    nextButton.textContent = NEXT;
   }
 
   function showErrors(errors) {
@@ -88,7 +105,8 @@ export function newGoalScreen() {
     form.querySelector('[aria-invalid="true"]')?.focus();
   }
 
-  return [el('h1', {}, 'New goal'), form];
+  showForm();
+  return [page];
 }
 
 const hoursInput = () => ({ type: 'number', inputmode: 'decimal', min: 0.5, step: 0.5 });

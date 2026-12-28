@@ -4,7 +4,8 @@
 import { load, save } from './storage.js';
 import { remindersFor } from './reminders.js';
 import { buildCalendar, calendarChanges } from './calendar.js';
-import { checkGoal, checkLog, createGoal } from './goals.js';
+import { checkGoal, checkLog, createGoal, finish, notDoneYet, stateOf, unlock } from './goals.js';
+import { checkNewPin, createLock, tryPin } from './pin.js';
 import { progressOf } from './progress.js';
 import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes } from './schedule.js';
 
@@ -230,6 +231,52 @@ test('Log: today and earlier days are accepted, later days and bad hours are not
   for (const [date, hours] of [['2026-12-29', '2'], ['', '2'], ['2026-12-28', '0'], ['2026-12-28', '25']]) {
     equal(typeof checkLog({ date, hours }, morning), 'string');
   }
+});
+
+const lock = await createLock(' Sam ', '4821');
+const tryAt = (current, pin, seconds = 0) => tryPin(current, pin, new Date(morning.getTime() + seconds * 1000));
+
+test('PIN: the PIN itself is not stored', () => {
+  equal(JSON.stringify(lock).includes('4821'), false);
+  equal(lock.friend, 'Sam');
+});
+const right = await tryAt(lock, '4821');
+test('PIN: the right PIN opens the lock', () => equal(right.opened, true));
+const wrong = await tryAt(lock, '4822');
+test('PIN: a wrong PIN is refused and counted', () => equal([wrong.opened, wrong.lock.wrongTries], [false, 1]));
+
+let blocked = lock;
+for (let i = 0; i < 5; i += 1) blocked = (await tryAt(blocked, '0000')).lock;
+const during = await tryAt(blocked, '4821', 59);
+const after = await tryAt(blocked, '4821', 60);
+test('PIN: five wrong tries cause a 1-minute wait, even for the right PIN', () => equal(during.opened, false));
+test('PIN: it works again after the wait', () => equal(after.opened, true));
+test('PIN: missing name, short, non-digit and mismatched PINs are refused', () => {
+  const fine = { friend: 'Sam', pin: '4821', repeat: '4821' };
+  equal(checkNewPin(fine), undefined);
+  for (const change of [{ friend: ' ' }, { pin: '123', repeat: '123' }, { pin: 'abcd', repeat: 'abcd' }, { repeat: '4822' }]) {
+    equal(typeof checkNewPin({ ...fine, ...change }), 'string');
+  }
+});
+
+const goalNow = { ...createGoal(example, 'one', morning), sessions: exampleSessions };
+const afterDue = new Date(2027, 0, 1, 9);
+test('Finish: a goal moves from active to waiting to hit', () => {
+  equal(stateOf(goalNow, morning), 'active');
+  const waiting = { ...goalNow, ...finish(morning) };
+  equal(stateOf(waiting, morning), 'waiting');
+  equal(stateOf({ ...waiting, ...unlock(waiting, true, morning) }, morning), 'hit');
+});
+test('Finish: finished in time still counts if checked after the due time', () => {
+  equal(stateOf({ ...goalNow, ...finish(morning) }, afterDue), 'waiting');
+});
+test('Finish: "not done yet" goes back to active, or missed after the due time', () => {
+  const rejected = { ...goalNow, ...finish(morning), ...notDoneYet() };
+  equal([stateOf(rejected, morning), stateOf(rejected, afterDue)], ['active', 'missed']);
+});
+test('Finish: unlocking drops future sessions and records how it was unlocked', () => {
+  const result = unlock(goalNow, false, new Date(2026, 11, 29, 9));
+  equal([result.sessions.length, result.unlockedWithFriend], [2, false]);
 });
 
 const failed = results.filter((result) => !result.passed).length;

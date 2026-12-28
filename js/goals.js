@@ -50,6 +50,9 @@ export function createGoal(input, id, now) {
     sessions: [],
     calendar: [],
     logs: [],
+    lock: null,
+    finishedAt: null,
+    unlockedAt: null,
     createdAt: now.toISOString(),
   };
 }
@@ -64,3 +67,28 @@ export function checkLog({ date, hours }, now) {
   if (new Date(`${date}T00:00`) > now) return "You can't log work for a day that hasn't come yet.";
   return checkHours(hours, 24);
 }
+
+// Where a goal is in its life:
+// 'active'  - you're working on it
+// 'waiting' - you said you finished in time, and your friend hasn't checked yet
+// 'hit'     - the reward is unlocked
+// 'missed'  - the due time passed before you finished
+export function stateOf(goal, now) {
+  if (goal.unlockedAt) return 'hit';
+  if (goal.finishedAt) return 'waiting';
+  return new Date(goal.due) <= now ? 'missed' : 'active';
+}
+
+// Each of these returns the changes to save on the goal.
+
+// The time you tap "I finished" is what counts, even if your friend checks it later.
+export const finish = (now) => ({ finishedAt: now.toISOString() });
+
+export const notDoneYet = () => ({ finishedAt: null });
+
+// Sessions that haven't started are dropped, which frees that time for other goals.
+export const unlock = (goal, withFriend, now) => ({
+  unlockedAt: now.toISOString(),
+  unlockedWithFriend: withFriend,
+  sessions: goal.sessions.filter(({ start }) => new Date(start) <= now),
+});

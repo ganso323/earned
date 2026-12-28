@@ -19,7 +19,7 @@ function show() {
   const screen = screens[name] ?? goalsScreen;
   let content;
   try {
-    content = screen(id);
+    content = screen(id, show);
   } catch (error) {
     content = [
       el('h1', {}, "Couldn't open this screen"),

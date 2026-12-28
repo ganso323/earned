@@ -1,12 +1,15 @@
-// One goal. The friend's PIN is added in a later step.
+// One goal.
 
 import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
+import { stateOf } from '../goals.js';
+import { calendarChanges } from '../calendar.js';
 import { calendarSection } from './calendar.js';
+import { finishSection } from './finish.js';
 import { progressSection } from './progress.js';
 import { sessionsSection } from './sessions.js';
 
-export function goalDetailScreen(id) {
+export function goalDetailScreen(id, refresh) {
   const goal = load().goals.find((item) => item.id === id);
   if (!goal) {
     return [
@@ -15,42 +18,60 @@ export function goalDetailScreen(id) {
     ];
   }
 
+  const title = el('h1', {}, goal.name);
+  const finish = finishSection(id, refresh);
+  const state = stateOf(goal, new Date());
+
+  if (state === 'hit') {
+    const eventsToDelete = calendarChanges(goal, new Date()).toDelete.length > 0;
+    return [
+      title, finish, details(goal),
+      ...(eventsToDelete ? [calendarSection(id).section] : []),
+      deleteSection(goal),
+    ];
+  }
+
   // Each part redraws the others that depend on it.
   const calendar = calendarSection(id);
   const sessions = sessionsSection(id, () => { calendar.redraw(); progress.redraw(); });
   const progress = progressSection(id, () => sessions.redraw());
+  const rest = [sessions.section, calendar.section, deleteSection(goal)];
+
+  return state === 'waiting'
+    ? [title, finish, details(goal), progress.section, ...rest]
+    : [title, details(goal), progress.section, finish, ...rest];
+}
+
+function details(goal) {
+  const detail = (term, text) => [el('dt', {}, term), el('dd', {}, text)];
+  return el('dl', {},
+    ...detail('Done means', goal.done),
+    ...detail('Due', formatDateTime(goal.due)),
+    ...detail('Reward', `${goal.reward}, ${formatDateTime(goal.rewardAt)}`),
+    ...(goal.lock ? detail('PIN held by', goal.lock.friend) : []),
+    ...detail('Estimated work', formatHours(goal.hours)),
+    ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`));
+}
+
+function deleteSection(goal) {
   const status = el('p', { role: 'status', class: 'error' });
 
   function remove() {
-    const { calendar: added } = load().goals.find((item) => item.id === id);
-    const events = added.some(({ end }) => new Date(end) > new Date())
+    const data = load();
+    const { calendar } = data.goals.find(({ id }) => id === goal.id);
+    const events = calendar.some(({ end }) => new Date(end) > new Date())
       ? ' Its events will stay in your calendar until you delete them there.'
       : '';
     if (!confirm(`Delete "${goal.name}"? You can't undo this.${events}`)) return;
     try {
-      const data = load();
-      save({ ...data, goals: data.goals.filter((item) => item.id !== id) });
+      save({ ...data, goals: data.goals.filter(({ id }) => id !== goal.id) });
       location.hash = '#/goals';
     } catch (error) {
       status.textContent = `Couldn't delete this goal. ${error.message}`;
     }
   }
 
-  return [
-    el('h1', {}, goal.name),
-    el('dl', {},
-      ...detail('Done means', goal.done),
-      ...detail('Due', formatDateTime(goal.due)),
-      ...detail('Reward', `${goal.reward}, ${formatDateTime(goal.rewardAt)}`),
-      ...detail('Estimated work', formatHours(goal.hours)),
-      ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`)),
-    progress.section,
-    sessions.section,
-    calendar.section,
-    el('section', {},
-      el('button', { type: 'button', class: 'secondary', onclick: remove }, 'Delete goal'),
-      status),
-  ];
+  return el('section', {},
+    el('button', { type: 'button', class: 'secondary', onclick: remove }, 'Delete goal'),
+    status);
 }
-
-const detail = (term, text) => [el('dt', {}, term), el('dd', {}, text)];
