@@ -5,7 +5,7 @@ import { load, save } from './storage.js';
 import { remindersFor } from './reminders.js';
 import { buildCalendar } from './calendar.js';
 import { checkGoal, createGoal } from './goals.js';
-import { checkTimes, sortTimes } from './schedule.js';
+import { checkSession, checkTimes, planSessions, sessionFrom, sortTimes } from './schedule.js';
 
 const results = [];
 
@@ -46,7 +46,7 @@ test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, ava
 test('Storage returns what was saved', () => {
   const store = pretendStore();
   save({ availability: {}, goals: [{ id: 'one' }] }, store);
-  equal(load(store).goals, [{ id: 'one' }]);
+  equal(load(store).goals, [{ sessions: [], id: 'one' }]);
 });
 
 test('Storage refuses damaged data', () => throws(() => load(pretendStore('{oops'))));
@@ -107,6 +107,67 @@ test('Free time: missing, backwards and overlapping times are refused', () => {
 test('Free time: times are put in order', () => {
   const [early, late] = [{ start: '08:00', end: '09:00' }, { start: '12:00', end: '13:00' }];
   equal(sortTimes([late, early]), [early, late]);
+});
+
+// The brief's free time: noon to 10pm, Monday to Thursday.
+const free = Object.fromEntries([1, 2, 3, 4].map((day) => [day, [{ start: '12:00', end: '22:00' }]]));
+function plan(changes = {}, { availability = free, otherSessions = [], now = morning, sessions = [] } = {}) {
+  const goal = { ...createGoal({ ...example, ...changes }, 'one', now), sessions };
+  const result = planSessions({ goal, availability, otherSessions, now });
+  return {
+    short: result.hoursShort,
+    times: result.sessions.map(({ start, end }) => `${start.slice(8).replace('T', ' ')}-${end.slice(11)}`),
+  };
+}
+
+test('Plan: the example gives five 2-hour sessions', () => equal(plan(), {
+  short: 0,
+  times: ['28 12:00-14:00', '28 14:30-16:30', '29 12:00-14:00', '29 14:30-16:30', '30 12:00-14:00'],
+}));
+test('Plan: a 2-hour daily limit is 2 hours short', () => equal(plan({ dailyHours: '2' }), {
+  short: 2,
+  times: ['28 12:00-14:00', '29 12:00-14:00', '30 12:00-14:00', '31 12:00-14:00'],
+}));
+test('Plan: starts at the next half hour and stops at the end of free time', () => {
+  equal(plan({ hours: '3' }, { now: new Date(2026, 11, 28, 20, 10) }).times, ['28 20:30-22:00', '29 12:00-13:30']);
+});
+test('Plan: nothing runs past the due time', () => {
+  equal(plan({ due: '2026-12-28T13:00' }), { short: 9, times: ['28 12:00-13:00'] });
+});
+test('Plan: no free time means nothing fits', () => equal(plan({}, { availability: {} }), { short: 10, times: [] }));
+test('Plan: works around another goal, with breaks', () => {
+  const otherSessions = [{ start: '2026-12-28T13:00', end: '2026-12-28T15:00' }];
+  equal(plan({ hours: '2' }, { otherSessions }).times, ['28 12:00-12:30', '28 15:30-17:00']);
+});
+test('Plan: keeps existing sessions and counts them in the daily limit', () => {
+  const sessions = [{ id: 'a', start: '2026-12-28T18:00', end: '2026-12-28T21:00' }];
+  equal(plan({ hours: '6' }, { sessions }).times, ['28 12:00-13:00', '29 12:00-14:00']);
+});
+test('Plan: a session can end at midnight', () => {
+  const availability = { 1: [{ start: '22:00', end: '00:00' }] };
+  equal(plan({ hours: '2' }, { availability }).times, ['28 22:00-00:00']);
+});
+test('Plan: start times stay the same when the clocks change', () => {
+  const everyDay = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((day) => [day, [{ start: '06:00', end: '08:00' }]]));
+  const { times } = plan({ hours: '700', due: '2027-12-27T18:00' }, { availability: everyDay });
+  equal(times.length, 350);
+  equal(times.every((time) => time.endsWith('06:00-08:00')), true);
+});
+
+const change = (start, end, others = []) => typeof checkSession(
+  { start: `2026-12-${start}`, end: `2026-12-${end}` }, example.due, others, morning);
+test('Session change: a free slot is accepted', () => equal(change('29T18:00', '29T20:00'), 'undefined'));
+test('Session change: past, backwards, too late and overlapping are refused', () => {
+  equal(change('28T08:00', '28T10:00'), 'string');
+  equal(change('29T18:00', '29T17:00'), 'string');
+  equal(change('31T17:00', '31T18:30'), 'string');
+  equal(change('29T18:00', '29T20:00', [{ start: '2026-12-29T19:00', end: '2026-12-29T21:00' }]), 'string');
+});
+test('Session change: ending at 00:00 means that night', () => {
+  equal(sessionFrom('2026-12-31', '22:00', '00:00'), { start: '2026-12-31T22:00', end: '2027-01-01T00:00' });
+});
+test('Storage: goals from step 2 gain an empty session list', () => {
+  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], id: 'old' }]);
 });
 
 const failed = results.filter((result) => !result.passed).length;

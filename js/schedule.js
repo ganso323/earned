@@ -1,4 +1,4 @@
-// Rules about free time. Step 3 adds suggested sessions here.
+// Rules about free time and work sessions. Nothing here knows about screens or saved data.
 
 // Monday first. The numbers match JavaScript's own, where Sunday is 0.
 export const DAYS = [
@@ -34,3 +34,101 @@ export function checkTimes(times) {
 }
 
 export const sortTimes = (times) => [...times].sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+
+const HOUR = 60 * 60 * 1000;
+const HALF_HOUR = HOUR / 2;
+const BREAK = HALF_HOUR;
+
+// Turns a Date into local text such as '2026-12-31T18:00'.
+export function localText(date) {
+  const two = (number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+    + `T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+export const sessionHours = ({ start, end }) => (new Date(end) - new Date(start)) / HOUR;
+
+const totalHours = (sessions) => sessions.reduce((sum, session) => sum + sessionHours(session), 0);
+
+// How much of the goal has no session yet.
+export const unplannedHours = (goal) => Math.max(0, goal.hours - totalHours(goal.sessions));
+
+// Suggests sessions for the hours that have none yet, using the earliest free time first.
+// Sessions the goal already has are kept. otherSessions belong to your other goals.
+// Returns the new sessions, and how many hours didn't fit before the due date.
+export function planSessions({ goal, availability, otherSessions, now }) {
+  const sessions = [];
+  const due = new Date(goal.due).getTime();
+  const earliest = nextHalfHour(now);
+  const busy = [...goal.sessions, ...otherSessions].map(({ start, end }) => (
+    { start: new Date(start).getTime(), end: new Date(end).getTime() }));
+  let left = unplannedHours(goal) * HOUR;
+
+  const hasFreeTime = Object.values(availability).some((times) => times.length);
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  // setDate moves to the next calendar day, even when the clocks change overnight.
+  for (; hasFreeTime && left > 0 && day.getTime() < due; day.setDate(day.getDate() + 1)) {
+    const date = localText(day).slice(0, 10);
+    const planned = totalHours(goal.sessions.filter(({ start }) => start.startsWith(date)));
+    let leftToday = goal.dailyHours * HOUR - planned * HOUR;
+
+    for (const free of availability[day.getDay()] ?? []) {
+      let time = Math.max(atMinutes(day, minutesOf(free.start)), earliest);
+      const freeEnd = Math.min(atMinutes(day, endMinutesOf(free.end)), due);
+
+      while (left > 0 && leftToday > 0) {
+        // Too close to another session? Move past it, plus a break.
+        const clash = busy.find(({ start, end }) => time < end + BREAK && time + HALF_HOUR > start - BREAK);
+        if (clash) {
+          time = clash.end + BREAK;
+          continue;
+        }
+        const nextBusy = busy.filter(({ start }) => start > time).map(({ start }) => start - BREAK);
+        const room = Math.min(freeEnd, ...nextBusy) - time;
+        const length = roundDown(Math.min(goal.sessionHours * HOUR, left, leftToday, room));
+        if (length <= 0) break;
+
+        const session = { start: time, end: time + length };
+        busy.push(session);
+        sessions.push({ start: localText(new Date(session.start)), end: localText(new Date(session.end)) });
+        left -= length;
+        leftToday -= length;
+      }
+    }
+  }
+  return { sessions, hoursShort: left / HOUR };
+}
+
+const atMinutes = (day, minutes) => (
+  new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes).getTime());
+
+const roundDown = (length) => Math.floor(length / HALF_HOUR) * HALF_HOUR;
+
+function nextHalfHour(now) {
+  const date = new Date(now);
+  date.setMinutes(Math.ceil((date.getMinutes() + date.getSeconds() / 60) / 30) * 30, 0, 0);
+  return date.getTime();
+}
+
+// Checks a session you changed by hand. It may be outside your free time; that's your choice.
+// Returns a message, or nothing if it's fine.
+export function checkSession({ start, end }, due, otherSessions, now) {
+  if (!start || !end) return 'Fill in the date, start and end.';
+  if (end <= start) return 'The end must be after the start.';
+  if (new Date(start) < now) return 'The session must start in the future.';
+  if (end > due) return 'The session must end before the goal is due.';
+  if (otherSessions.some((other) => start < other.end && end > other.start)) {
+    return 'This overlaps another session.';
+  }
+}
+
+// Joins the boxes of a form into a session. Ending at 00:00 means midnight that night.
+export function sessionFrom(date, startTime, endTime) {
+  if (!date || !startTime || !endTime) return { start: '', end: '' };
+  const [year, month, day] = date.split('-').map(Number);
+  return {
+    start: `${date}T${startTime}`,
+    end: localText(new Date(year, month - 1, day, 0, endMinutesOf(endTime))),
+  };
+}

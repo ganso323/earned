@@ -21,3 +21,11 @@ export function formatDateTime(text) {
 }
 
 export const formatHours = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+
+export const formatDay = (text) => new Date(text).toLocaleDateString(undefined, {
+  weekday: 'short', month: 'short', day: 'numeric',
+});
+
+export const formatTime = (text) => new Date(text).toLocaleTimeString(undefined, {
+  hour: 'numeric', minute: '2-digit',
+});

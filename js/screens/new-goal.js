@@ -1,13 +1,18 @@
 // The form for a new goal.
 
-import { el } from '../dom.js';
+import { el, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
 import { checkGoal, createGoal } from '../goals.js';
+import { planSessions } from '../schedule.js';
+import { addIds } from './sessions.js';
 
 export function newGoalScreen() {
   const status = el('p', { role: 'status', class: 'error' });
 
-  const form = el('form', { novalidate: true, onsubmit: submit },
+  const createButton = el('button', { type: 'submit' }, 'Create goal');
+  let warned = false;
+
+  const form = el('form', { novalidate: true, onsubmit: submit, oninput: clearWarning },
     field('name', 'Goal', { maxlength: 100 }),
     field('done', 'What does "done" mean?', { maxlength: 300 }, 'Something your friend can check.'),
     field('hours', 'Estimated hours', hoursInput()),
@@ -17,8 +22,8 @@ export function newGoalScreen() {
     el('div', { class: 'pair' },
       field('sessionHours', 'Hours per session', { ...hoursInput(), value: 2 }),
       field('dailyHours', 'Most hours a day', { ...hoursInput(), value: 4 })),
-    el('button', { type: 'submit' }, 'Create goal'),
-    status);
+    status,
+    createButton);
 
   function readForm() {
     const values = Object.fromEntries(new FormData(form));
@@ -40,12 +45,35 @@ export function newGoalScreen() {
     try {
       const goal = createGoal(input, crypto.randomUUID(), now);
       const data = load();
+      const { sessions, hoursShort } = planSessions({
+        goal, availability: data.availability, now,
+        otherSessions: data.goals.flatMap((other) => other.sessions),
+      });
+      if (hoursShort && !warned) {
+        warn(goal.hours, hoursShort);
+        return;
+      }
+      goal.sessions = addIds(sessions);
       save({ ...data, goals: [...data.goals, goal] });
       // replace() means the back gesture won't return to a finished form.
       location.replace(`#/goal/${goal.id}`);
     } catch (error) {
       status.textContent = `Couldn't save your goal. ${error.message}`;
     }
+  }
+
+  // The first tap warns you. Tapping again creates the goal anyway.
+  function warn(hours, hoursShort) {
+    warned = true;
+    status.textContent = `Only ${hours - hoursShort} of ${formatHours(hours)} fit in your free time before the due date. `
+      + `You're ${formatHours(hoursShort)} short. Change the goal above, or create it anyway.`;
+    createButton.textContent = 'Create anyway';
+  }
+
+  function clearWarning() {
+    warned = false;
+    status.textContent = '';
+    createButton.textContent = 'Create goal';
   }
 
   function showErrors(errors) {

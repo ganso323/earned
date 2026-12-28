@@ -13,10 +13,16 @@ export function load(store = localStorage) {
   return {
     version: VERSION,
     availability: data.availability ?? {},
-    goals: data.goals ?? [],
+    // Goals made before step 3 have no sessions yet.
+    goals: (data.goals ?? []).map((goal) => ({ sessions: [], ...goal })),
   };
 }
 
 export function save(data, store = localStorage) {
   store.setItem(KEY, JSON.stringify({ ...data, version: VERSION }));
+}
+
+export function updateGoal(id, changes) {
+  const data = load();
+  save({ ...data, goals: data.goals.map((goal) => (goal.id === id ? { ...goal, ...changes } : goal)) });
 }

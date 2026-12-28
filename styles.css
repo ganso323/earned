@@ -148,3 +148,14 @@ form > button { margin-top: 1.75rem; }
 .copy-panel { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; margin: 0; font-weight: 400; }
 .check input { width: 1.375rem; min-height: 1.375rem; margin: 0; accent-color: var(--accent); }
+
+/* Work sessions */
+.session-list { margin: 0; padding: 0; list-style: none; }
+.session-list li { padding: .75rem 0; border-bottom: 1px solid var(--line); }
+.session { display: flex; align-items: center; gap: .5rem; }
+.session div { display: grid; flex: 1; }
+.session .hint { margin: 0; }
+button.small { width: auto; min-height: 2.75rem; margin: 0; padding: 0 .75rem; }
+.session-form { display: grid; gap: .75rem; }
+.session-form button { margin: 0; }
+.warning { margin: 1rem 0 0; font-weight: 600; }

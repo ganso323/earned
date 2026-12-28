@@ -47,6 +47,7 @@ export function createGoal(input, id, now) {
     rewardAt: input.rewardAt,
     sessionHours: Number(input.sessionHours),
     dailyHours: Number(input.dailyHours),
+    sessions: [],
     createdAt: now.toISOString(),
   };
 }

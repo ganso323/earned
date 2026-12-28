@@ -1,7 +1,8 @@
-// One goal. Sessions, progress and the friend's PIN are added in later steps.
+// One goal. Progress and the friend's PIN are added in later steps.
 
 import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
+import { sessionsSection } from './sessions.js';
 
 export function goalDetailScreen(id) {
   const goal = load().goals.find((item) => item.id === id);
@@ -32,9 +33,11 @@ export function goalDetailScreen(id) {
       ...detail('Due', formatDateTime(goal.due)),
       ...detail('Reward', `${goal.reward}, ${formatDateTime(goal.rewardAt)}`),
       ...detail('Estimated work', formatHours(goal.hours)),
-      ...detail('Sessions', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`)),
-    el('button', { type: 'button', class: 'secondary', onclick: remove }, 'Delete goal'),
-    status,
+      ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`)),
+    sessionsSection(id),
+    el('section', {},
+      el('button', { type: 'button', class: 'secondary', onclick: remove }, 'Delete goal'),
+      status),
   ];
 }
 
