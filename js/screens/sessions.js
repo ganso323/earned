@@ -4,7 +4,8 @@ import { el, formatDay, formatHours, formatTime } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
 import { checkSession, planSessions, sessionFrom, sessionHours, unplannedHours } from '../schedule.js';
 
-export function sessionsSection(goalId) {
+// onChange runs after sessions change, so other parts of the page can update.
+export function sessionsSection(goalId, onChange) {
   const list = el('div', {});
   const status = el('p', { role: 'status' });
   let editing = null;
@@ -104,6 +105,7 @@ export function sessionsSection(goalId) {
     try {
       updateGoal(goalId, { sessions: sessions.sort((a, b) => a.start.localeCompare(b.start)) });
       status.textContent = message;
+      onChange();
     } catch (error) {
       status.textContent = `Couldn't save. ${error.message}`;
     }

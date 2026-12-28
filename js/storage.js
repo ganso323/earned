@@ -13,8 +13,8 @@ export function load(store = localStorage) {
   return {
     version: VERSION,
     availability: data.availability ?? {},
-    // Goals made before step 3 have no sessions yet.
-    goals: (data.goals ?? []).map((goal) => ({ sessions: [], ...goal })),
+    // Goals made in earlier versions may not have these lists yet.
+    goals: (data.goals ?? []).map((goal) => ({ sessions: [], calendar: [], ...goal })),
   };
 }
 

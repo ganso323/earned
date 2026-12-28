@@ -1,4 +1,5 @@
-// Turns reminders into the text of an .ics file, the format calendar apps read.
+// Turns reminders into the text of an .ics file, the format calendar apps read,
+// and keeps track of what your calendar should contain.
 
 export function buildCalendar(reminders, now) {
   const lines = [
@@ -55,4 +56,14 @@ function fold(line) {
     bytes += size;
   }
   return result;
+}
+
+// The app can't look inside your calendar. Instead, goal.calendar lists the times you said you added.
+// Comparing that with the goal's sessions shows what to add and what to delete by hand.
+export function calendarChanges(goal, now) {
+  const missingFrom = (list) => (item) => !list.some(({ start, end }) => start === item.start && end === item.end);
+  return {
+    toAdd: goal.sessions.filter(missingFrom(goal.calendar)).filter(({ start }) => new Date(start) > now),
+    toDelete: goal.calendar.filter(missingFrom(goal.sessions)).filter(({ end }) => new Date(end) > now),
+  };
 }

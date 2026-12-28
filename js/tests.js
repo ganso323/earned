@@ -3,7 +3,7 @@
 
 import { load, save } from './storage.js';
 import { remindersFor } from './reminders.js';
-import { buildCalendar } from './calendar.js';
+import { buildCalendar, calendarChanges } from './calendar.js';
 import { checkGoal, createGoal } from './goals.js';
 import { checkSession, checkTimes, planSessions, sessionFrom, sortTimes } from './schedule.js';
 
@@ -34,19 +34,17 @@ function pretendStore(text = null) {
 
 const now = new Date('2026-12-28T09:00:00Z');
 const session = {
-  id: 'one',
-  title: 'Build my app',
-  start: new Date('2026-12-28T12:00:00Z'),
-  end: new Date('2026-12-28T14:00:00Z'),
+  start: '2026-12-28T12:00:00Z',
+  end: '2026-12-28T14:00:00Z',
 };
-const calendarFor = (changes) => buildCalendar(remindersFor([{ ...session, ...changes }]), now);
+const calendarFor = ({ title = 'Build my app' } = {}) => buildCalendar(remindersFor({ id: 'one', name: title }, [session]), now);
 
 test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [] }));
 
 test('Storage returns what was saved', () => {
   const store = pretendStore();
   save({ availability: {}, goals: [{ id: 'one' }] }, store);
-  equal(load(store).goals, [{ sessions: [], id: 'one' }]);
+  equal(load(store).goals, [{ sessions: [], calendar: [], id: 'one' }]);
 });
 
 test('Storage refuses damaged data', () => throws(() => load(pretendStore('{oops'))));
@@ -166,8 +164,29 @@ test('Session change: past, backwards, too late and overlapping are refused', ()
 test('Session change: ending at 00:00 means that night', () => {
   equal(sessionFrom('2026-12-31', '22:00', '00:00'), { start: '2026-12-31T22:00', end: '2027-01-01T00:00' });
 });
-test('Storage: goals from step 2 gain an empty session list', () => {
-  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], id: 'old' }]);
+test('Storage: goals from step 2 gain the missing lists', () => {
+  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], calendar: [], id: 'old' }]);
+});
+
+const slot = (day, hour) => ({ start: `2026-12-${day}T${hour}:00`, end: `2026-12-${day}T${hour + 1}:00` });
+const changes = (sessions, calendar) => calendarChanges({ sessions, calendar }, morning);
+
+test('Calendar: new sessions need adding', () => {
+  equal(changes([slot(29, 12)], []), { toAdd: [slot(29, 12)], toDelete: [] });
+});
+test('Calendar: nothing to do once added', () => {
+  equal(changes([slot(29, 12)], [slot(29, 12)]), { toAdd: [], toDelete: [] });
+});
+test('Calendar: a moved session means one to add and one to delete', () => {
+  equal(changes([slot(29, 15)], [slot(29, 12)]), { toAdd: [slot(29, 15)], toDelete: [slot(29, 12)] });
+});
+test('Calendar: past sessions are left alone', () => {
+  equal(changes([slot(27, 12)], [slot(27, 15)]), { toAdd: [], toDelete: [] });
+});
+test('Calendar: each session has its own id, and it stays the same', () => {
+  const ids = () => remindersFor({ id: 'one', name: 'x' }, [slot(29, 12), slot(29, 15)]).map(({ id }) => id);
+  equal(new Set(ids()).size, 2);
+  equal(ids(), ids());
 });
 
 const failed = results.filter((result) => !result.passed).length;

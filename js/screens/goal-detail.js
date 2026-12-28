@@ -2,6 +2,7 @@
 
 import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
+import { calendarSection } from './calendar.js';
 import { sessionsSection } from './sessions.js';
 
 export function goalDetailScreen(id) {
@@ -13,10 +14,15 @@ export function goalDetailScreen(id) {
     ];
   }
 
+  const calendar = calendarSection(id);
   const status = el('p', { role: 'status', class: 'error' });
 
   function remove() {
-    if (!confirm(`Delete "${goal.name}"? You can't undo this.`)) return;
+    const { calendar: added } = load().goals.find((item) => item.id === id);
+    const events = added.some(({ end }) => new Date(end) > new Date())
+      ? ' Its events will stay in your calendar until you delete them there.'
+      : '';
+    if (!confirm(`Delete "${goal.name}"? You can't undo this.${events}`)) return;
     try {
       const data = load();
       save({ ...data, goals: data.goals.filter((item) => item.id !== id) });
@@ -34,7 +40,8 @@ export function goalDetailScreen(id) {
       ...detail('Reward', `${goal.reward}, ${formatDateTime(goal.rewardAt)}`),
       ...detail('Estimated work', formatHours(goal.hours)),
       ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`)),
-    sessionsSection(id),
+    sessionsSection(id, calendar.redraw),
+    calendar.section,
     el('section', {},
       el('button', { type: 'button', class: 'secondary', onclick: remove }, 'Delete goal'),
       status),

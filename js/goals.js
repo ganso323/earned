@@ -48,6 +48,7 @@ export function createGoal(input, id, now) {
     sessionHours: Number(input.sessionHours),
     dailyHours: Number(input.dailyHours),
     sessions: [],
+    calendar: [],
     createdAt: now.toISOString(),
   };
 }

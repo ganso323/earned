@@ -3,7 +3,13 @@
 
 export const ALERT_MINUTES = 30;
 
-// Each session is { id, title, start, end }, where start and end are Dates.
-export function remindersFor(sessions) {
-  return sessions.map((session) => ({ ...session, alertMinutes: ALERT_MINUTES }));
+// The same goal and times always give the same id, so a calendar can spot a repeat.
+export function remindersFor(goal, sessions) {
+  return sessions.map(({ start, end }) => ({
+    id: `${goal.id}-${start}-${end}`.replace(/:/g, ''),
+    title: goal.name,
+    start: new Date(start),
+    end: new Date(end),
+    alertMinutes: ALERT_MINUTES,
+  }));
 }
