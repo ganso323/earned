@@ -49,6 +49,18 @@ export function createGoal(input, id, now) {
     dailyHours: Number(input.dailyHours),
     sessions: [],
     calendar: [],
+    logs: [],
     createdAt: now.toISOString(),
   };
+}
+
+// Logged work is a list such as [{ id, date: '2026-12-28', hours: 2 }].
+export const loggedHours = (goal) => goal.logs.reduce((sum, { hours }) => sum + hours, 0);
+export const hoursLeft = (goal) => Math.max(0, goal.hours - loggedHours(goal));
+
+// Returns a message, or nothing if the entry is fine.
+export function checkLog({ date, hours }, now) {
+  if (!date) return 'Choose the day you worked.';
+  if (new Date(`${date}T00:00`) > now) return "You can't log work for a day that hasn't come yet.";
+  return checkHours(hours, 24);
 }

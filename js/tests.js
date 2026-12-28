@@ -4,8 +4,9 @@
 import { load, save } from './storage.js';
 import { remindersFor } from './reminders.js';
 import { buildCalendar, calendarChanges } from './calendar.js';
-import { checkGoal, createGoal } from './goals.js';
-import { checkSession, checkTimes, planSessions, sessionFrom, sortTimes } from './schedule.js';
+import { checkGoal, checkLog, createGoal } from './goals.js';
+import { progressOf } from './progress.js';
+import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes } from './schedule.js';
 
 const results = [];
 
@@ -44,7 +45,7 @@ test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, ava
 test('Storage returns what was saved', () => {
   const store = pretendStore();
   save({ availability: {}, goals: [{ id: 'one' }] }, store);
-  equal(load(store).goals, [{ sessions: [], calendar: [], id: 'one' }]);
+  equal(load(store).goals, [{ sessions: [], calendar: [], logs: [], id: 'one' }]);
 });
 
 test('Storage refuses damaged data', () => throws(() => load(pretendStore('{oops'))));
@@ -109,8 +110,8 @@ test('Free time: times are put in order', () => {
 
 // The brief's free time: noon to 10pm, Monday to Thursday.
 const free = Object.fromEntries([1, 2, 3, 4].map((day) => [day, [{ start: '12:00', end: '22:00' }]]));
-function plan(changes = {}, { availability = free, otherSessions = [], now = morning, sessions = [] } = {}) {
-  const goal = { ...createGoal({ ...example, ...changes }, 'one', now), sessions };
+function plan(changes = {}, { availability = free, otherSessions = [], now = morning, sessions = [], worked = [] } = {}) {
+  const goal = { ...createGoal({ ...example, ...changes }, 'one', now), sessions, logs: worked };
   const result = planSessions({ goal, availability, otherSessions, now });
   return {
     short: result.hoursShort,
@@ -165,7 +166,7 @@ test('Session change: ending at 00:00 means that night', () => {
   equal(sessionFrom('2026-12-31', '22:00', '00:00'), { start: '2026-12-31T22:00', end: '2027-01-01T00:00' });
 });
 test('Storage: goals from step 2 gain the missing lists', () => {
-  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], calendar: [], id: 'old' }]);
+  equal(load(pretendStore('{"version":1,"goals":[{"id":"old"}]}')).goals, [{ sessions: [], calendar: [], logs: [], id: 'old' }]);
 });
 
 const slot = (day, hour) => ({ start: `2026-12-${day}T${hour}:00`, end: `2026-12-${day}T${hour + 1}:00` });
@@ -187,6 +188,48 @@ test('Calendar: each session has its own id, and it stays the same', () => {
   const ids = () => remindersFor({ id: 'one', name: 'x' }, [slot(29, 12), slot(29, 15)]).map(({ id }) => id);
   equal(new Set(ids()).size, 2);
   equal(ids(), ids());
+});
+
+const logs = (...hours) => hours.map((amount, i) => ({ id: String(i), date: '2026-12-28', hours: amount }));
+const exampleSessions = [[28, 12], [28, 14.5], [29, 12], [29, 14.5], [30, 12]].map(([day, hour]) => ({
+  start: localText(new Date(2026, 11, day, 0, hour * 60)), end: localText(new Date(2026, 11, day, 0, hour * 60 + 120)),
+}));
+const progressAt = (time, worked = [], sessions = exampleSessions) => progressOf(
+  { ...createGoal(example, 'one', morning), sessions, logs: worked }, time);
+const pick = ({ done, left, behind, unplanned, daysLeft }) => ({ done, left, behind, unplanned, daysLeft });
+
+test('Progress: before any session is over, you are on track', () => {
+  equal(pick(progressAt(morning)), { done: 0, left: 10, behind: 0, unplanned: 0, daysLeft: 3 });
+});
+test('Progress: a session in progress does not count against you', () => {
+  equal(progressAt(new Date(2026, 11, 28, 13)).behind, 0);
+});
+test('Progress: a session that is over but not logged puts you behind', () => {
+  equal(pick(progressAt(new Date(2026, 11, 28, 14))), { done: 0, left: 10, behind: 2, unplanned: 2, daysLeft: 3 });
+});
+test('Progress: logging the session puts you back on track', () => {
+  equal(pick(progressAt(new Date(2026, 11, 28, 14), logs(2))), { done: 2, left: 8, behind: 0, unplanned: 0, daysLeft: 3 });
+});
+test('Progress: extra hours never go below zero left', () => {
+  equal(pick(progressAt(new Date(2026, 11, 31, 9), logs(8, 4))), { done: 12, left: 0, behind: 0, unplanned: 0, daysLeft: 0 });
+});
+test('Progress: past due starts at the due time', () => {
+  equal(progressAt(new Date(2026, 11, 31, 17, 59)).pastDue, false);
+  equal(progressAt(new Date(2026, 11, 31, 18)).pastDue, true);
+});
+test('Plan: a missed session is planned again', () => {
+  const sessions = exampleSessions.slice(0, 2);
+  equal(plan({ hours: '4' }, { sessions, now: new Date(2026, 11, 28, 14) }).times, ['28 17:00-19:00']);
+});
+test('Plan: hours logged today count in the daily limit', () => {
+  equal(plan({}, { worked: logs(3) }).times[0], '28 12:00-13:00');
+});
+test('Log: today and earlier days are accepted, later days and bad hours are not', () => {
+  equal(checkLog({ date: '2026-12-28', hours: '2' }, morning), undefined);
+  equal(checkLog({ date: '2026-12-20', hours: '0.5' }, morning), undefined);
+  for (const [date, hours] of [['2026-12-29', '2'], ['', '2'], ['2026-12-28', '0'], ['2026-12-28', '25']]) {
+    equal(typeof checkLog({ date, hours }, morning), 'string');
+  }
 });
 
 const failed = results.filter((result) => !result.passed).length;

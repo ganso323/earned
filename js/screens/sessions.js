@@ -5,6 +5,7 @@ import { load, updateGoal } from '../storage.js';
 import { checkSession, planSessions, sessionFrom, sessionHours, unplannedHours } from '../schedule.js';
 
 // onChange runs after sessions change, so other parts of the page can update.
+// Returns the section, and a function that redraws it after hours are logged.
 export function sessionsSection(goalId, onChange) {
   const list = el('div', {});
   const status = el('p', { role: 'status' });
@@ -14,7 +15,7 @@ export function sessionsSection(goalId, onChange) {
 
   function draw() {
     const goal = readGoal();
-    const unplanned = unplannedHours(goal);
+    const unplanned = unplannedHours(goal, new Date());
     const stillOpen = new Date(goal.due) > new Date();
     list.replaceChildren(...[
       goal.sessions.length
@@ -113,7 +114,10 @@ export function sessionsSection(goalId, onChange) {
   }
 
   draw();
-  return el('section', {}, el('h2', {}, 'Work sessions'), list, status);
+  return {
+    section: el('section', {}, el('h2', {}, 'Work sessions'), list, status),
+    redraw: () => { status.textContent = ''; draw(); },
+  };
 }
 
 export const addIds = (sessions) => sessions.map((session) => ({ id: crypto.randomUUID(), ...session }));

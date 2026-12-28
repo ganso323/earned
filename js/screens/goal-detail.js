@@ -1,8 +1,9 @@
-// One goal. Progress and the friend's PIN are added in later steps.
+// One goal. The friend's PIN is added in a later step.
 
 import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
 import { calendarSection } from './calendar.js';
+import { progressSection } from './progress.js';
 import { sessionsSection } from './sessions.js';
 
 export function goalDetailScreen(id) {
@@ -14,7 +15,10 @@ export function goalDetailScreen(id) {
     ];
   }
 
+  // Each part redraws the others that depend on it.
   const calendar = calendarSection(id);
+  const sessions = sessionsSection(id, () => { calendar.redraw(); progress.redraw(); });
+  const progress = progressSection(id, () => sessions.redraw());
   const status = el('p', { role: 'status', class: 'error' });
 
   function remove() {
@@ -40,7 +44,8 @@ export function goalDetailScreen(id) {
       ...detail('Reward', `${goal.reward}, ${formatDateTime(goal.rewardAt)}`),
       ...detail('Estimated work', formatHours(goal.hours)),
       ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`)),
-    sessionsSection(id, calendar.redraw),
+    progress.section,
+    sessions.section,
     calendar.section,
     el('section', {},
       el('button', { type: 'button', class: 'secondary', onclick: remove }, 'Delete goal'),

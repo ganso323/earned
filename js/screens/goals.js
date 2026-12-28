@@ -2,6 +2,8 @@
 
 import { el, formatDateTime } from '../dom.js';
 import { load } from '../storage.js';
+import { progressOf } from '../progress.js';
+import { statusText } from './progress.js';
 
 export function goalsScreen() {
   const { goals, availability } = load();
@@ -26,5 +28,6 @@ function goalItem(goal) {
     el('a', { href: `#/goal/${goal.id}` },
       el('strong', {}, goal.name),
       el('span', {}, `Due ${formatDateTime(goal.due)}`),
-      el('span', {}, `Reward: ${goal.reward}`)));
+      el('span', {}, `Reward: ${goal.reward}`),
+      el('span', {}, statusText(progressOf(goal, new Date())))));
 }

@@ -20,7 +20,10 @@ export function formatDateTime(text) {
   });
 }
 
-export const formatHours = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+export function formatHours(hours) {
+  const rounded = Math.round(hours * 100) / 100;
+  return `${rounded} ${rounded === 1 ? 'hour' : 'hours'}`;
+}
 
 export const formatDay = (text) => new Date(text).toLocaleDateString(undefined, {
   weekday: 'short', month: 'short', day: 'numeric',

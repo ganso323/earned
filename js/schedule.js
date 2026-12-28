@@ -1,5 +1,7 @@
 // Rules about free time and work sessions. Nothing here knows about screens or saved data.
 
+import { hoursLeft } from './goals.js';
+
 // Monday first. The numbers match JavaScript's own, where Sunday is 0.
 export const DAYS = [
   { number: 1, name: 'Monday' },
@@ -48,10 +50,13 @@ export function localText(date) {
 
 export const sessionHours = ({ start, end }) => (new Date(end) - new Date(start)) / HOUR;
 
-const totalHours = (sessions) => sessions.reduce((sum, session) => sum + sessionHours(session), 0);
+export const totalHours = (sessions) => sessions.reduce((sum, session) => sum + sessionHours(session), 0);
 
-// How much of the goal has no session yet.
-export const unplannedHours = (goal) => Math.max(0, goal.hours - totalHours(goal.sessions));
+const upcoming = (sessions, now) => sessions.filter(({ end }) => new Date(end) > now);
+
+// How much of the work left has no session. A session that's over only counts if you logged the hours.
+export const unplannedHours = (goal, now) => (
+  Math.max(0, hoursLeft(goal) - totalHours(upcoming(goal.sessions, now))));
 
 // Suggests sessions for the hours that have none yet, using the earliest free time first.
 // Sessions the goal already has are kept. otherSessions belong to your other goals.
@@ -62,7 +67,7 @@ export function planSessions({ goal, availability, otherSessions, now }) {
   const earliest = nextHalfHour(now);
   const busy = [...goal.sessions, ...otherSessions].map(({ start, end }) => (
     { start: new Date(start).getTime(), end: new Date(end).getTime() }));
-  let left = unplannedHours(goal) * HOUR;
+  let left = roundUp(unplannedHours(goal, now) * HOUR);
 
   const hasFreeTime = Object.values(availability).some((times) => times.length);
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -70,8 +75,9 @@ export function planSessions({ goal, availability, otherSessions, now }) {
   // setDate moves to the next calendar day, even when the clocks change overnight.
   for (; hasFreeTime && left > 0 && day.getTime() < due; day.setDate(day.getDate() + 1)) {
     const date = localText(day).slice(0, 10);
-    const planned = totalHours(goal.sessions.filter(({ start }) => start.startsWith(date)));
-    let leftToday = goal.dailyHours * HOUR - planned * HOUR;
+    const planned = totalHours(upcoming(goal.sessions, now).filter(({ start }) => start.startsWith(date)));
+    const worked = goal.logs.filter((log) => log.date === date).reduce((sum, { hours }) => sum + hours, 0);
+    let leftToday = (goal.dailyHours - planned - worked) * HOUR;
 
     for (const free of availability[day.getDay()] ?? []) {
       let time = Math.max(atMinutes(day, minutesOf(free.start)), earliest);
@@ -104,6 +110,7 @@ const atMinutes = (day, minutes) => (
   new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes).getTime());
 
 const roundDown = (length) => Math.floor(length / HALF_HOUR) * HALF_HOUR;
+const roundUp = (length) => Math.ceil(length / HALF_HOUR) * HALF_HOUR;
 
 function nextHalfHour(now) {
   const date = new Date(now);
