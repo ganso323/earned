@@ -139,3 +139,17 @@ export function sessionFrom(date, startTime, endTime) {
     end: localText(new Date(year, month - 1, day, 0, endMinutesOf(endTime))),
   };
 }
+
+// Every goal's sessions that aren't over, grouped by day with the earliest first.
+export function upcomingByDay(goals, now) {
+  const sessions = goals
+    .flatMap((goal) => upcoming(goal.sessions, now).map((session) => ({ ...session, goalId: goal.id, goalName: goal.name })))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const days = [];
+  for (const session of sessions) {
+    const date = session.start.slice(0, 10);
+    if (days.at(-1)?.date !== date) days.push({ date, sessions: [] });
+    days.at(-1).sessions.push(session);
+  }
+  return days;
+}

@@ -10,7 +10,7 @@ export function historyScreen() {
 
   return [
     el('h1', {}, 'History'),
-    el('dl', { class: 'totals' },
+    el('dl', { class: 'card totals' },
       total(totals.hit, 'Goals hit'),
       total(totals.missed, 'Goals missed'),
       total(totals.unearned, 'Rewards taken unearned'),
@@ -24,7 +24,7 @@ export function historyScreen() {
 }
 
 function eventItem(event) {
-  return el('li', {},
+  return el('li', { class: 'card' },
     el('span', { class: 'hint' }, formatDay(event.date)),
     el('strong', {}, event.name),
     ...linesFor(event).map((line) => el('span', {}, line)));

@@ -1,10 +1,11 @@
-// The first screen: your goals.
+// The Goals tab, and the first screen you see.
 
-import { el, formatDateTime } from '../dom.js';
+import { el, formatDateTime, formatHours } from '../dom.js';
 import { load } from '../storage.js';
 import { rewardTakenEarly, stateOf } from '../goals.js';
 import { progressOf } from '../progress.js';
 import { statusText } from './progress.js';
+import { scene } from './scene.js';
 
 export function goalsScreen() {
   const { goals, availability } = load();
@@ -15,6 +16,7 @@ export function goalsScreen() {
   const current = sorted.filter((goal) => !finished.includes(goal));
 
   return [
+    scene(),
     el('h1', {}, 'Goals'),
     hasFreeTime ? null : el('p', { class: 'notice' },
       'Start by adding your ',
@@ -30,22 +32,29 @@ export function goalsScreen() {
 
 const goalList = (goals, now) => el('ul', { class: 'goal-list' }, ...goals.map((goal) => (
   el('li', {},
-    el('a', { href: `#/goal/${goal.id}` },
+    el('a', { class: 'card', href: `#/goal/${goal.id}` },
       el('strong', {}, goal.name),
-      el('span', {}, `Due ${formatDateTime(goal.due)}`),
       el('span', {}, rewardLine(goal)),
-      el('span', {}, stateText(goal, now)))))));
+      el('span', {}, `Due ${formatDateTime(goal.due)}`),
+      ...stateLines(goal, now))))));
 
 function rewardLine(goal) {
   if (goal.reward) return `Reward: ${goal.reward}`;
   return rewardTakenEarly(goal) ? 'Reward taken without earning it' : 'No reward left';
 }
 
-function stateText(goal, now) {
+function stateLines(goal, now) {
+  const line = (text) => el('span', { class: 'status' }, text);
   const state = stateOf(goal, now);
-  if (state === 'hit') return goal.unlockedWithFriend ? 'Reward unlocked' : `Unlocked without ${goal.lock.friend}`;
-  if (state === 'late') return 'Finished late';
-  if (state === 'missed') return 'Missed. Open it to decide what happens next.';
-  if (state === 'waiting') return `Waiting for ${goal.lock.friend} to check`;
-  return statusText(progressOf(goal, now));
+  if (state === 'hit') return [line(goal.unlockedWithFriend ? 'Reward unlocked' : `Unlocked without ${goal.lock.friend}`)];
+  if (state === 'late') return [line('Finished late')];
+  if (state === 'missed') return [line('Missed. Open it to decide what happens next.')];
+  if (state === 'waiting') return [line(`Waiting for ${goal.lock.friend} to check`)];
+
+  const progress = progressOf(goal, now);
+  return [
+    el('progress', { max: goal.hours, value: Math.min(progress.done, goal.hours), 'aria-label': 'Hours done' }),
+    el('span', {}, `${progress.done} of ${formatHours(goal.hours)} done`),
+    line(statusText(progress)),
+  ];
 }

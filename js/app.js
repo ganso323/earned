@@ -1,29 +1,45 @@
 // Starts the app and switches screens.
 // The part of the address after # says which screen to show, so the back gesture works.
 
-import { el } from './dom.js';
+import { el, icon } from './dom.js';
+import { readSettings } from './storage.js';
+import { applyTheme } from './theme.js';
 import { goalsScreen } from './screens/goals.js';
 import { newGoalScreen } from './screens/new-goal.js';
 import { goalDetailScreen } from './screens/goal-detail.js';
+import { sessionsScreen } from './screens/all-sessions.js';
 import { availabilityScreen } from './screens/availability.js';
+import { profileScreen } from './screens/profile.js';
 import { historyScreen } from './screens/history.js';
 import { backupScreen } from './screens/backup.js';
 
+const tabs = [
+  { name: 'goals', label: 'Goals' },
+  { name: 'sessions', label: 'Sessions' },
+  { name: 'profile', label: 'Profile' },
+];
+
+// Screens without their own tab belong to one, and get a link back to it.
 const screens = {
-  goals: goalsScreen,
-  new: newGoalScreen,
-  goal: goalDetailScreen,
-  availability: availabilityScreen,
-  history: historyScreen,
-  backup: backupScreen,
+  goals: { draw: goalsScreen },
+  new: { draw: newGoalScreen, tab: 'goals' },
+  goal: { draw: goalDetailScreen, tab: 'goals' },
+  sessions: { draw: sessionsScreen },
+  availability: { draw: availabilityScreen, tab: 'sessions' },
+  profile: { draw: profileScreen },
+  history: { draw: historyScreen, tab: 'profile' },
+  backup: { draw: backupScreen, tab: 'profile' },
 };
 
 function show() {
-  const [name, id] = location.hash.replace(/^#\//, '').split('/');
-  const screen = screens[name] ?? goalsScreen;
+  const [address, id] = location.hash.replace(/^#\//, '').split('/');
+  const name = Object.hasOwn(screens, address) ? address : 'goals';
+  const { draw, tab } = screens[name];
+  applyTheme(readSettings().theme);
+
   let content;
   try {
-    content = screen(id, show);
+    content = draw(id, show);
   } catch (error) {
     content = [
       el('h1', {}, "Couldn't open this screen"),
@@ -31,16 +47,16 @@ function show() {
       el('a', { class: 'button', href: '#/backup' }, 'Restore a backup'),
     ];
   }
+  if (tab) content = [backLink(tabs.find((item) => item.name === tab)), ...content];
   document.getElementById('screen').replaceChildren(...content);
 
-  for (const link of document.querySelectorAll('nav a')) {
-    const hasOwnLink = ['availability', 'history', 'backup'].includes(name);
-    const isCurrent = link.hash === (hasOwnLink ? `#/${name}` : '#/goals');
-    if (isCurrent) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  document.getElementById('tabs').replaceChildren(...tabs.map((item) => (
+    el('a', { href: `#/${item.name}`, 'aria-current': item.name === (tab ?? name) ? 'page' : null },
+      icon(item.name), item.label))));
   scrollTo(0, 0);
 }
+
+const backLink = ({ name, label }) => el('a', { class: 'back', href: `#/${name}` }, icon('back'), label);
 
 addEventListener('hashchange', show);
 show();

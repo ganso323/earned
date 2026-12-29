@@ -3,7 +3,7 @@
   "short_name": "Earned",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f6f7f4",
-  "theme_color": "#17603f",
+  "background_color": "#eaf3de",
+  "theme_color": "#3b6d11",
   "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
 }

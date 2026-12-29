@@ -11,7 +11,7 @@ import {
 } from './goals.js';
 import { checkNewPin, createLock, tryPin } from './pin.js';
 import { progressOf } from './progress.js';
-import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes } from './schedule.js';
+import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, upcomingByDay } from './schedule.js';
 
 const results = [];
 
@@ -45,7 +45,7 @@ const session = {
 };
 const calendarFor = ({ title = 'Build my app' } = {}) => buildCalendar(remindersFor({ id: 'one', name: title }, [session]), now);
 
-test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [], deletedGoals: [] }));
+test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [], deletedGoals: [], settings: { name: '', theme: 'auto' } }));
 
 test('Storage returns what was saved', () => {
   const store = pretendStore();
@@ -370,6 +370,21 @@ test('Miss: a reward taken early is remembered, and one given up is not', () => 
   equal(rewardTakenEarly(restarted), 'NYE party');
   equal(rewardTakenEarly(restart(missedGoal, { ...answers, tookReward: 'no' }, next, afterDue)), undefined);
   equal(historyOf({ goals: [lateGoal], deletedGoals: [] }, afterDue).events.find(({ type }) => type === 'late').takenEarly, true);
+});
+
+test('Sessions tab: all goals together, by day, without sessions that are over', () => {
+  const one = { id: 'a', name: 'A', sessions: [slot(28, 12), slot(29, 15)] };
+  const two = { id: 'b', name: 'B', sessions: [slot(29, 12), slot(27, 12)] };
+  const days = upcomingByDay([one, two], morning);
+  equal(days.map(({ date, sessions }) => [date, sessions.map(({ goalName }) => goalName)]),
+    [['2026-12-28', ['A']], ['2026-12-29', ['B', 'A']]]);
+});
+test('Settings: kept in backups, and unknown colors are refused', () => {
+  const store = pretendStore();
+  save({ ...load(store), settings: { name: 'Sam', theme: 'night' } }, store);
+  const text = exportBackup(morning, store);
+  equal(readBackup(text).data.settings, { name: 'Sam', theme: 'night' });
+  throws(() => readBackup(text.replace('"night"', '"purple"')));
 });
 
 const failed = results.filter((result) => !result.passed).length;

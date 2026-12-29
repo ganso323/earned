@@ -49,7 +49,7 @@ export function goalDetailScreen(id, refresh) {
 
 function details(goal) {
   const detail = (term, text) => [el('dt', {}, term), el('dd', {}, text)];
-  return el('dl', {},
+  return el('dl', { class: 'card' },
     ...detail('Done means', goal.done),
     ...detail('Due', formatDateTime(goal.due)),
     ...detail('Reward', rewardText(goal)),

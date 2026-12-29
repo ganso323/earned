@@ -15,7 +15,7 @@ export function newGoalScreen() {
   const nextButton = el('button', { type: 'submit' }, NEXT);
   let warned = false;
 
-  const form = el('form', { novalidate: true, onsubmit: submit, oninput: clearWarning },
+  const form = el('form', { class: 'card', novalidate: true, onsubmit: submit, oninput: clearWarning },
     field('name', 'Goal', { maxlength: 100 }),
     field('done', 'What does "done" mean?', { maxlength: 300 }, 'Something your friend can check.'),
     field('hours', 'Estimated hours', hoursInput()),
@@ -63,13 +63,13 @@ export function newGoalScreen() {
   function showLock(goal) {
     page.replaceChildren(
       el('h1', {}, "Friend's PIN"),
-      lockForm(goal, (lock) => {
+      el('section', {}, lockForm(goal, (lock) => {
         const data = load();
         const { sessions } = plan(goal, data, new Date());
         save({ ...data, goals: [...data.goals, { ...goal, lock, sessions: addIds(sessions) }] });
         // replace() means the back gesture won't return to a finished form.
         location.replace(`#/goal/${goal.id}`);
-      }),
+      })),
       el('button', { type: 'button', class: 'secondary', onclick: showForm }, 'Back to the goal'));
     scrollTo(0, 0);
   }

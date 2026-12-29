@@ -3,6 +3,7 @@
 
 const KEY = 'earned';
 const VERSION = 1;
+const DEFAULT_SETTINGS = { name: '', theme: 'auto' };
 
 export function load(store = localStorage) {
   const text = store.getItem(KEY);
@@ -16,6 +17,20 @@ export function save(data, store = localStorage) {
 export function updateGoal(id, changes) {
   const data = load();
   save({ ...data, goals: data.goals.map((goal) => (goal.id === id ? { ...goal, ...changes } : goal)) });
+}
+
+export function saveSettings(changes) {
+  const data = load();
+  save({ ...data, settings: { ...data.settings, ...changes } });
+}
+
+// Colors are needed even when the rest of the data can't be read.
+export function readSettings() {
+  try {
+    return load().settings;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
 }
 
 export function eraseAll(store = localStorage) {
@@ -54,10 +69,11 @@ function complete(data) {
       { sessions: [], calendar: [], logs: [], misses: [], hoursAtStart: 0, ...goal })),
     // Deleted goals that history still needs to show.
     deletedGoals: data.deletedGoals ?? [],
+    settings: { ...DEFAULT_SETTINGS, ...data.settings },
   };
 }
 
-function isSound({ availability, goals, deletedGoals }) {
+function isSound({ availability, goals, deletedGoals, settings }) {
   const isDate = (text) => typeof text === 'string' && !Number.isNaN(Date.parse(text));
   const areTimes = (list) => Array.isArray(list) && list.every((item) => isDate(item?.start) && isDate(item?.end));
   const isTime = (text) => /^\d\d:\d\d$/.test(text);
@@ -67,7 +83,8 @@ function isSound({ availability, goals, deletedGoals }) {
     && Array.isArray(goal.logs) && goal.logs.every((log) => isDate(log?.date) && log.hours > 0)
     && Array.isArray(goal.misses) && goal.misses.every((miss) => isDate(miss?.due));
 
-  return Array.isArray(deletedGoals) && [...goals, ...deletedGoals].every(isGoal)
+  return typeof settings.name === 'string' && ['auto', 'day', 'night'].includes(settings.theme)
+    && Array.isArray(deletedGoals) && [...goals, ...deletedGoals].every(isGoal)
     && Object.values(availability).every((times) => (
       Array.isArray(times) && times.every((time) => isTime(time?.start) && isTime(time?.end))));
 }
