@@ -7,9 +7,9 @@ const MOST_TRIES = 5;
 const WAIT = 60 * 1000;
 
 // Returns a message, or nothing if the friend's details are fine.
-export function checkNewPin({ friend, pin, repeat }) {
+export function checkNewPin({ friend, pin, repeat }, least = 4) {
   if (!friend.trim()) return "Enter your friend's name.";
-  if (!/^\d{4,8}$/.test(pin)) return 'Use 4 to 8 digits.';
+  if (!/^\d{4,8}$/.test(pin) || pin.length < least) return `Use ${least} to 8 digits.`;
   if (pin !== repeat) return "The two PINs don't match. Type them again.";
 }
 

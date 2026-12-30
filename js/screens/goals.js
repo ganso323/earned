@@ -63,5 +63,6 @@ function stateLines(goal, data, now) {
     el('progress', { max: goal.hours, value: Math.min(progress.done, goal.hours), 'aria-label': 'Hours done' }),
     el('span', {}, `${progress.done} of ${formatHours(goal.hours)} done`),
     line(statusText(progress)),
+    ...(goal.invite ? [line(`Waiting for ${goal.invite.friend}'s setup code`)] : []),
   ];
 }

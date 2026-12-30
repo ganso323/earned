@@ -59,19 +59,24 @@ export function newGoalScreen() {
     showLock(goal);
   }
 
-  // The goal is only saved once your friend has set the PIN.
+  // The goal is only saved once your friend has set the PIN, or you've chosen to send them a link.
   function showLock(goal) {
     page.replaceChildren(
       el('h1', {}, "Friend's PIN"),
-      el('section', {}, lockForm(goal, (lock) => {
-        const data = load();
-        const { sessions } = plan(goal, data, new Date());
-        save({ ...data, goals: [...data.goals, { ...goal, lock, sessions: addIds(sessions) }] });
-        // replace() means the back gesture won't return to a finished form.
-        location.replace(`#/goal/${goal.id}`);
+      el('section', {}, lockForm(goal, {
+        onLock: (lock) => saveGoal({ ...goal, lock }),
+        onInvite: (invite) => saveGoal({ ...goal, invite }),
       })),
       el('button', { type: 'button', class: 'secondary', onclick: showForm }, 'Back to the goal'));
     scrollTo(0, 0);
+  }
+
+  function saveGoal(goal) {
+    const data = load();
+    const { sessions } = plan(goal, data, new Date());
+    save({ ...data, goals: [...data.goals, { ...goal, sessions: addIds(sessions) }] });
+    // replace() means the back gesture won't return to a finished form.
+    location.replace(`#/goal/${goal.id}`);
   }
 
   function showForm() {

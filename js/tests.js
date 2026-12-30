@@ -10,6 +10,7 @@ import {
   notDoneYet, restart, rewardTakenEarly, stateOf, unlock,
 } from './goals.js';
 import { checkNewPin, createLock, tryPin } from './pin.js';
+import { createInvite, inviteLink, readInvite, readSetupCode, setupCode } from './invite.js';
 import { progressOf, statusOf } from './progress.js';
 import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, suggestSession, upcomingByDay } from './schedule.js';
 
@@ -356,6 +357,41 @@ test('Miss: finishing later counts as late, and missing again is possible', () =
   equal(stateOf({ ...restarted, ...finishLate(restarted, afterDue) }, afterDue), 'late');
   equal(stateOf(restarted, new Date(2027, 0, 6)), 'missed');
   equal(restart(restarted, answers, next, afterDue).misses.map(({ tookReward }) => tookReward), [true, false]);
+});
+const invited = { ...createGoal({ ...example, name: 'Café 🎉 "app"' }, 'one', morning), invite: createInvite(' Sam ') };
+const linkFor = (goal) => inviteLink('https://example.test/earned/', goal, 'Alex');
+const partOf = (link) => link.split('#/friend/')[1].split('/')[0];
+test('Link: your friend sees the same goal, accents and emoji included', () => {
+  const { from, friend, name, done, due, reward, rewardAt } = readInvite(partOf(linkFor(invited)));
+  equal([from, friend, name, done, due, reward, rewardAt],
+    ['Alex', 'Sam', 'Café 🎉 "app"', invited.done, invited.due, invited.reward, invited.rewardAt]);
+});
+test('Link: safe to send, and a cut-off or made-up link is refused', () => {
+  const link = linkFor(invited);
+  equal(/^[\w:/.#-]+\/pin$/.test(link), true);
+  equal([partOf(link).slice(0, -9), '', 'hello', '!!'].map(readInvite), [undefined, undefined, undefined, undefined]);
+});
+const farLock = await createLock('Sam', '482193');
+const code = setupCode(invited.invite.id, farLock);
+const accepted = readSetupCode(`Setup code for "x". Copy this.\n\n${code}\nthanks!`, invited.invite);
+const farRight = await tryPin(accepted.lock, '482193', morning);
+const farWrong = await tryPin(accepted.lock, '482194', morning);
+test('Setup code: works inside a longer message, and only the right PIN opens it', () => {
+  equal([accepted.lock.friend, accepted.lock.remote, farRight.opened, farWrong.opened], ['Sam', true, true, false]);
+});
+test('Setup code: does not contain the PIN', () => equal(JSON.stringify(accepted).includes('482193'), false));
+test('Setup code: cut-off, changed, missing and older codes are refused', () => {
+  const changed = code.slice(0, 40) + (code[40] === '0' ? '1' : '0') + code.slice(41);
+  const refused = [code.slice(0, -5), changed, 'hello', ''].map((text) => readSetupCode(text, invited.invite));
+  equal(refused.map(({ lock, message }) => [lock === undefined, Boolean(message)]), refused.map(() => [true, true]));
+  equal(readSetupCode(code, createInvite('Sam')).lock, undefined);
+});
+test('PIN: a friend far away needs at least 6 digits', () => {
+  equal(checkNewPin({ friend: 'Sam', pin: '48219', repeat: '48219' }, 6), 'Use 6 to 8 digits.');
+  equal(checkNewPin({ friend: 'Sam', pin: '482193', repeat: '482193' }, 6), undefined);
+});
+test('Miss: a link still waiting for its code is dropped with the reward', () => {
+  equal(restart(invited, answers, next, afterDue).invite, null);
 });
 test('Delete: goals with a PIN or a miss leave a record', () => {
   equal([leavesRecord(goalNow), leavesRecord({ ...goalNow, lock }), leavesRecord(restarted)], [false, true, true]);

@@ -4,8 +4,10 @@ import { el, formatDateTime } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
 import { finish, finishLate, notDoneYet, rewardTakenEarly, stateOf, unlock } from '../goals.js';
 import { tryPin } from '../pin.js';
+import { inviteSection } from './invite.js';
 import { lockForm, pinPad } from './lock.js';
 import { missedSection } from './missed.js';
+import { shareButtons } from './share.js';
 
 // refresh redraws the whole goal page.
 export function finishSection(goalId, refresh) {
@@ -26,8 +28,12 @@ export function finishSection(goalId, refresh) {
   if (state === 'waiting') return waitingView(goal, store, error);
   if (state === 'late') return lateView(goal);
   if (state === 'missed') return missedSection(goalId, refresh);
+  if (goal.reward && !goal.lock && goal.invite) return el('div', {}, inviteSection(goal, store), error);
   if (goal.reward && !goal.lock) {
-    return el('section', {}, el('h2', {}, "Add your friend's PIN"), lockForm(goal, (lock) => store({ lock })), error);
+    return el('section', {}, el('h2', {}, "Add your friend's PIN"), lockForm(goal, {
+      onLock: (lock) => store({ lock }),
+      onInvite: (invite) => store({ invite }),
+    }), error);
   }
 
   function finishNow() {
@@ -63,6 +69,15 @@ function lateView(goal) {
     el('p', {}, rewardTakenEarly(goal)
       ? 'You took the reward before earning it, then finished the goal anyway.'
       : "No reward this time, but you didn't give up."));
+}
+
+// For a friend who isn't with you.
+function askForPin({ name, done, reward, lock: { friend } }) {
+  const text = `I finished "${name}". Done means: ${done}. If you agree, send me the PIN you chose, so I can unlock my reward: ${reward}.`;
+  return [
+    el('p', {}, `Send ${friend} your proof, such as photos or a link. They message you the PIN if they agree.`),
+    shareButtons({ label: `Ask ${friend} for the PIN`, copyLabel: 'Copy the message', message: { text }, copy: text }),
+  ];
 }
 
 function waitingView(goal, store, error) {
@@ -111,6 +126,7 @@ function waitingView(goal, store, error) {
     el('p', {}, `You said you finished ${formatDateTime(goal.finishedAt)}`),
     el('p', {}, `${friend} decides if it meets this:`),
     el('p', { class: 'reward' }, goal.done),
+    ...(goal.lock.remote ? askForPin(goal) : []),
     pad.element, error, button,
     el('div', { class: 'pair' },
       el('button', { type: 'button', class: 'secondary', onclick: reject }, 'Not done yet'),

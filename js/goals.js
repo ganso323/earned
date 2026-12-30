@@ -51,6 +51,7 @@ export function createGoal(input, id, now) {
     calendar: [],
     logs: [],
     lock: null,
+    invite: null, // The link sent to your friend, until their setup code is in.
     finishedAt: null,
     unlockedAt: null,
     hoursAtStart: 0,
@@ -150,6 +151,7 @@ export function restart(goal, answers, { choice, done, hoursNeeded, due }, now) 
     due,
     reward: null,
     rewardAt: null,
+    invite: null,
     finishedAt: null,
     sessions: [],
     // Progress counts from here, so sessions from before the miss don't matter any more.

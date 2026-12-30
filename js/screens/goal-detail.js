@@ -42,7 +42,8 @@ export function goalDetailScreen(id, refresh) {
   const progress = progressSection(id, () => sessions.redraw());
   const rest = [sessions.section, calendar.section, deleteSection(goal)];
 
-  return state === 'waiting'
+  // Your friend's part comes first when it's the next thing to do.
+  return state === 'waiting' || (goal.reward && !goal.lock)
     ? [title, finish, details(goal), progress.section, ...rest]
     : [title, details(goal), progress.section, finish, ...rest];
 }
@@ -55,6 +56,7 @@ function details(goal) {
     ...detail('Reward', rewardText(goal)),
     ...goal.misses.flatMap((miss) => detail('Missed', formatDateTime(miss.due))),
     ...(goal.lock && goal.reward ? detail('PIN held by', goal.lock.friend) : []),
+    ...(goal.invite ? detail('PIN', `Waiting for ${goal.invite.friend}'s setup code`) : []),
     ...detail('Estimated work', formatHours(goal.hours)),
     ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`));
 }

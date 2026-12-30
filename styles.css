@@ -275,3 +275,4 @@ progress::-moz-progress-bar { background: var(--fill); }
 /* Backup warnings */
 .ask { margin-top: 1rem; padding: 1rem; border-radius: .75rem; }
 .ask .warning { margin-top: 0; }
+.code { padding: .75rem; border: 1px solid var(--line); border-radius: .625rem; font-size: .875rem; overflow-wrap: anywhere; }

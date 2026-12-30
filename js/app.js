@@ -12,6 +12,7 @@ import { availabilityScreen } from './screens/availability.js';
 import { profileScreen } from './screens/profile.js';
 import { historyScreen } from './screens/history.js';
 import { backupScreen } from './screens/backup.js';
+import { friendScreen } from './screens/friend.js';
 
 const tabs = [
   { name: 'goals', label: 'Goals' },
@@ -29,12 +30,14 @@ const screens = {
   profile: { draw: profileScreen },
   history: { draw: historyScreen, tab: 'profile' },
   backup: { draw: backupScreen, tab: 'profile' },
+  // For your friend, so it has no tabs.
+  friend: { draw: friendScreen, alone: true },
 };
 
 function show() {
   const [address, id] = location.hash.replace(/^#\//, '').split('/');
   const name = Object.hasOwn(screens, address) ? address : 'goals';
-  const { draw, tab } = screens[name];
+  const { draw, tab, alone = false } = screens[name];
   // On Goals, the sky continues behind the phone's clock.
   document.documentElement.classList.toggle('sky-top', name === 'goals');
   applyTheme(readSettings().theme);
@@ -52,6 +55,7 @@ function show() {
   if (tab) content = [backLink(tabs.find((item) => item.name === tab)), ...content];
   document.getElementById('screen').replaceChildren(...content);
 
+  document.getElementById('tabs').hidden = alone;
   document.getElementById('tabs').replaceChildren(...tabs.map((item) => (
     el('a', { href: `#/${item.name}`, 'aria-current': item.name === (tab ?? name) ? 'page' : null },
       icon(item.name), item.label))));

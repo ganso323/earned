@@ -1,6 +1,7 @@
 // The keypad for PINs, and the screen where your friend sets theirs.
 
 import { el } from '../dom.js';
+import { createInvite } from '../invite.js';
 import { checkNewPin, createLock } from '../pin.js';
 
 const MOST_DIGITS = 8;
@@ -43,18 +44,18 @@ export function pinPad(label) {
   };
 }
 
-// onLock receives the finished lock and saves it.
-export function lockForm(goal, onLock) {
-  const friend = el('input', { id: 'friend', type: 'text', autocomplete: 'off', maxlength: 50 });
+// The steps for choosing a PIN: enter it, then enter it again.
+// onLock receives the finished lock.
+export function choosePin({ readFriend, least, onLock }) {
   const pad = pinPad('Choose a PIN');
   const error = el('p', { class: 'error', role: 'alert' });
   const button = el('button', { type: 'button', onclick: next }, 'Next');
   let firstPin = null;
 
-  // The PIN is entered twice. If the two don't match, your friend starts again.
+  // If the two don't match, your friend starts again.
   async function next() {
     const pin = pad.read();
-    const message = checkNewPin({ friend: friend.value, pin: firstPin ?? pin, repeat: pin });
+    const message = checkNewPin({ friend: readFriend(), pin: firstPin ?? pin, repeat: pin }, least);
     error.textContent = message ?? '';
     pad.clear();
     if (message || firstPin === null) {
@@ -66,22 +67,59 @@ export function lockForm(goal, onLock) {
 
     button.disabled = true;
     try {
-      onLock(await createLock(friend.value, pin));
+      onLock(await createLock(readFriend(), pin));
     } catch (failure) {
       error.textContent = `Couldn't set the PIN. ${failure.message}`;
       button.disabled = false;
     }
   }
 
-  return el('div', {},
+  return el('div', {}, pad.element, error, button);
+}
+
+// Your friend sets the PIN here, or you send them a link.
+// onLock receives the finished lock, and onInvite the details of the link.
+export function lockForm(goal, { onLock, onInvite }) {
+  const friend = el('input', {
+    id: 'friend', type: 'text', autocomplete: 'off', maxlength: 50, oninput: () => { error.textContent = ''; },
+  });
+  const error = el('p', { class: 'error', role: 'alert' });
+
+  const here = el('div', {},
     el('p', {}, 'Hand your phone to your friend. They choose a PIN and keep it secret from you.'),
     el('dl', {},
       el('dt', {}, 'Goal'), el('dd', {}, goal.name),
       el('dt', {}, 'Done means'), el('dd', {}, goal.done),
       el('dt', {}, 'Reward'), el('dd', {}, goal.reward)),
-    el('div', { class: 'field' }, el('label', { for: 'friend' }, "Friend's name"), friend),
     el('p', { class: 'hint pin-hint' }, "Use 4 to 8 digits. Remember it, because it can't be recovered."),
-    pad.element,
+    choosePin({ readFriend: () => friend.value, least: 4, onLock }));
+  const away = el('div', { hidden: true },
+    el('p', {}, 'You send them a link, and they choose a PIN on their own phone. Then they send you a setup code to paste here.'),
     error,
-    button);
+    el('button', { type: 'button', onclick: invite }, 'Get the link'));
+
+  function invite() {
+    if (!friend.value.trim()) {
+      error.textContent = "Enter your friend's name.";
+      return;
+    }
+    try {
+      onInvite(createInvite(friend.value));
+    } catch (failure) {
+      error.textContent = `Couldn't save. ${failure.message}`;
+    }
+  }
+
+  const choice = (label, isHere) => el('label', { class: 'check' },
+    el('input', {
+      type: 'radio', name: 'where', checked: isHere,
+      onchange: () => { here.hidden = !isHere; away.hidden = isHere; },
+    }), label);
+
+  return el('div', {},
+    el('div', { class: 'field' }, el('label', { for: 'friend' }, "Friend's name"), friend),
+    el('fieldset', { class: 'field' },
+      el('legend', {}, 'Where is your friend?'),
+      choice('Here with me', true), choice('Somewhere else', false)),
+    here, away);
 }
