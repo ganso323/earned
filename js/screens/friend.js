@@ -23,6 +23,7 @@ export function friendScreen(text = '') {
   step.append(
     el('h2', {}, 'Choose a PIN'),
     el('p', {}, "Save it somewhere safe. It can't be recovered, and you'll need it when the goal is done."),
+    el('p', {}, "You can use the same PIN for all their goals, as long as they don't know it."),
     el('p', { class: 'hint' }, `Use ${LEAST_DIGITS} to 8 digits.`),
     choosePin({ readFriend: () => invite.friend, least: LEAST_DIGITS, onLock: showCode }));
 
@@ -34,7 +35,7 @@ export function friendScreen(text = '') {
       el('p', {}, "Send it now, before you close this page. It doesn't show your PIN."),
       shareButtons({ label: 'Send setup code', copyLabel: 'Copy setup code', message: { text: message }, copy: message }),
       el('p', { class: 'code' }, code),
-      el('p', { class: 'warning' }, "Keep your PIN secret until you've seen that the goal is done. Then message it to them."));
+      el('p', { class: 'warning' }, "Never send them the PIN itself. When the goal is done, they'll send you a link where you approve it with your PIN."));
     step.scrollIntoView();
   }
 

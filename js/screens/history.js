@@ -27,7 +27,8 @@ function eventItem(event) {
   return el('li', { class: 'card' },
     el('span', { class: 'hint' }, formatDay(event.date)),
     el('strong', {}, event.name),
-    ...linesFor(event).map((line) => el('span', {}, line)));
+    ...linesFor(event).map((line) => el('span', {}, line)),
+    event.points ? el('span', {}, `Earned ${event.points} points`) : null);
 }
 
 function linesFor(event) {

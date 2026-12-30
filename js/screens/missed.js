@@ -34,7 +34,8 @@ export function missedSection(goalId, refresh) {
   return section;
 }
 
-function questionsForm(goal, onAnswered) {
+// Also used when you miss a quarterly goal.
+export function questionsForm(goal, onAnswered, buttonText = 'Next') {
   const worthIt = textBox('worthIt', 'Why is it worth it?');
   worthIt.hidden = true;
 
@@ -45,7 +46,7 @@ function questionsForm(goal, onAnswered) {
         (value) => { worthIt.hidden = value !== 'yes'; })
       : null,
     goal.reward ? worthIt : null,
-    el('button', { type: 'submit' }, 'Next'));
+    el('button', { type: 'submit' }, buttonText));
 
   function submit(event) {
     event.preventDefault();

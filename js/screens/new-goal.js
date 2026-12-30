@@ -4,10 +4,14 @@ import { el, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
 import { checkGoal, createGoal } from '../goals.js';
 import { planSessions } from '../schedule.js';
+import { POINT_CHOICES } from '../points.js';
+import { dateField, field, selectField, showErrors } from './form.js';
 import { lockForm } from './lock.js';
 import { addIds } from './sessions.js';
 
 const NEXT = "Next: friend's PIN";
+const POINTS_GUIDE = '10 to 20: a few hours. 30 to 50: about 10 hours. 60 to 80: several weeks. '
+  + "90 to 100: a main goal of the quarter. You can't change this later.";
 
 export function newGoalScreen() {
   const page = el('div', {});
@@ -22,6 +26,7 @@ export function newGoalScreen() {
     dateField('due', 'Due', '18:00'),
     field('reward', 'Reward', { maxlength: 100 }, 'A real event, such as a night out.'),
     dateField('rewardAt', 'Reward starts', '20:00'),
+    selectField('points', 'Points', [['', 'Choose'], ...POINT_CHOICES.map((points) => [points, `${points} points`])], POINTS_GUIDE),
     el('div', { class: 'pair' },
       field('sessionHours', 'Hours per session', { ...hoursInput(), value: 2 }),
       field('dailyHours', 'Most hours a day', { ...hoursInput(), value: 4 })),
@@ -47,7 +52,8 @@ export function newGoalScreen() {
     const now = new Date();
     const input = readForm();
     const errors = checkGoal(input, now);
-    showErrors(errors);
+    status.textContent = '';
+    showErrors(form, errors);
     if (Object.keys(errors).length) return;
 
     const goal = createGoal(input, crypto.randomUUID(), now);
@@ -98,41 +104,8 @@ export function newGoalScreen() {
     nextButton.textContent = NEXT;
   }
 
-  function showErrors(errors) {
-    status.textContent = '';
-    for (const box of form.querySelectorAll('[data-field]')) {
-      const message = errors[box.dataset.field] ?? '';
-      box.querySelector('.error').textContent = message;
-      for (const input of box.querySelectorAll('input')) {
-        input.setAttribute('aria-invalid', String(Boolean(message)));
-      }
-    }
-    form.querySelector('[aria-invalid="true"]')?.focus();
-  }
-
   showForm();
   return [page];
 }
 
 const hoursInput = () => ({ type: 'number', inputmode: 'decimal', min: 0.5, step: 0.5 });
-
-function field(name, label, attributes, hint) {
-  return el('div', { class: 'field', 'data-field': name },
-    el('label', { for: name }, label),
-    hint ? el('p', { class: 'hint', id: `${name}-hint` }, hint) : null,
-    el('input', {
-      id: name, name, type: 'text', autocomplete: 'off',
-      'aria-describedby': `${hint ? `${name}-hint ` : ''}${name}-error`, ...attributes,
-    }),
-    el('p', { class: 'error', id: `${name}-error` }));
-}
-
-function dateField(name, label, time) {
-  const describedBy = { 'aria-describedby': `${name}-error` };
-  return el('fieldset', { class: 'field', 'data-field': name },
-    el('legend', {}, label),
-    el('div', { class: 'pair' },
-      el('input', { type: 'date', name: `${name}Date`, 'aria-label': `${label}: date`, ...describedBy }),
-      el('input', { type: 'time', name: `${name}Time`, 'aria-label': `${label}: time`, value: time, ...describedBy })),
-    el('p', { class: 'error', id: `${name}-error` }));
-}

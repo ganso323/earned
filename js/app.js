@@ -13,6 +13,8 @@ import { profileScreen } from './screens/profile.js';
 import { historyScreen } from './screens/history.js';
 import { backupScreen } from './screens/backup.js';
 import { friendScreen } from './screens/friend.js';
+import { approveScreen } from './screens/approve.js';
+import { quarterScreen, quartersScreen } from './screens/quarter.js';
 
 const tabs = [
   { name: 'goals', label: 'Goals' },
@@ -25,13 +27,16 @@ const screens = {
   goals: { draw: goalsScreen },
   new: { draw: newGoalScreen, tab: 'goals' },
   goal: { draw: goalDetailScreen, tab: 'goals' },
+  quarter: { draw: quarterScreen, tab: 'goals' },
+  quarters: { draw: quartersScreen, tab: 'profile' },
   sessions: { draw: sessionsScreen },
   availability: { draw: availabilityScreen, tab: 'sessions' },
   profile: { draw: profileScreen },
   history: { draw: historyScreen, tab: 'profile' },
   backup: { draw: backupScreen, tab: 'profile' },
-  // For your friend, so it has no tabs.
+  // For your friend, so these have no tabs.
   friend: { draw: friendScreen, alone: true },
+  approve: { draw: approveScreen, alone: true },
 };
 
 function show() {

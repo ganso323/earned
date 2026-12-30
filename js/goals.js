@@ -11,6 +11,9 @@ export function checkGoal(input, now) {
   if (!input.done.trim()) errors.done = 'Describe how your friend will know it is finished.';
   if (!input.reward.trim()) errors.reward = 'Say what the reward is.';
 
+  const points = Number(input.points);
+  if (!(points >= 10 && points <= 100 && points % 10 === 0)) errors.points = 'Choose how many points this goal is worth.';
+
   errors.hours = checkHours(input.hours, 1000);
   errors.sessionHours = checkHours(input.sessionHours, 24);
   errors.dailyHours = checkHours(input.dailyHours, 24);
@@ -41,6 +44,7 @@ export function createGoal(input, id, now) {
     id,
     name: input.name.trim(),
     done: input.done.trim(),
+    points: Number(input.points),
     hours: Number(input.hours),
     due: input.due,
     reward: input.reward.trim(),

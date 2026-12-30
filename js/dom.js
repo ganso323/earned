@@ -16,8 +16,9 @@ export function el(tag, attributes = {}, ...children) {
 // The app's text is in English, so its dates are too, whatever language the phone uses.
 const LANGUAGE = 'en-US';
 
-// '2026-12-31T18:00' becomes 'Thu, Dec 31, 6:00 PM'.
+// '2026-12-31T18:00' becomes 'Thu, Dec 31, 6:00 PM', and a date with no time becomes 'Thu, Dec 31'.
 export function formatDateTime(text) {
+  if (!text.includes('T')) return formatDay(`${text}T00:00`);
   return new Date(text).toLocaleString(LANGUAGE, {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });

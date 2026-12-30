@@ -19,6 +19,11 @@ export function updateGoal(id, changes) {
   save({ ...data, goals: data.goals.map((goal) => (goal.id === id ? { ...goal, ...changes } : goal)) });
 }
 
+export function updateQuarter(id, changes) {
+  const data = load();
+  save({ ...data, quarters: data.quarters.map((quarter) => (quarter.id === id ? { ...quarter, ...changes } : quarter)) });
+}
+
 export function saveSettings(changes) {
   const data = load();
   save({ ...data, settings: { ...data.settings, ...changes } });
@@ -69,22 +74,28 @@ function complete(data) {
       { sessions: [], calendar: [], logs: [], misses: [], hoursAtStart: 0, ...goal })),
     // Deleted goals that history still needs to show.
     deletedGoals: data.deletedGoals ?? [],
+    quarters: data.quarters ?? [],
     settings: { ...DEFAULT_SETTINGS, ...data.settings },
   };
 }
 
-function isSound({ availability, goals, deletedGoals, settings }) {
+function isSound({ availability, goals, deletedGoals, quarters, settings }) {
   const isDate = (text) => typeof text === 'string' && !Number.isNaN(Date.parse(text));
   const areTimes = (list) => Array.isArray(list) && list.every((item) => isDate(item?.start) && isDate(item?.end));
   const isTime = (text) => /^\d\d:\d\d$/.test(text);
   const isGoal = (goal) => typeof goal?.id === 'string' && typeof goal.name === 'string'
+    && (goal.points === undefined || goal.points > 0)
     && [goal.hours, goal.sessionHours, goal.dailyHours].every((hours) => hours > 0)
     && isDate(goal.due) && areTimes(goal.sessions) && areTimes(goal.calendar)
     && Array.isArray(goal.logs) && goal.logs.every((log) => isDate(log?.date) && log.hours > 0)
     && Array.isArray(goal.misses) && goal.misses.every((miss) => isDate(miss?.due));
 
+  const isQuarter = (quarter) => typeof quarter?.id === 'string' && typeof quarter.name === 'string'
+    && quarter.target > 0 && [quarter.start, quarter.end, quarter.rewardAt, quarter.createdAt].every(isDate);
+
   return typeof settings.name === 'string' && ['auto', 'day', 'night'].includes(settings.theme)
     && Array.isArray(deletedGoals) && [...goals, ...deletedGoals].every(isGoal)
+    && Array.isArray(quarters) && quarters.every(isQuarter)
     && Object.values(availability).every((times) => (
       Array.isArray(times) && times.every((time) => isTime(time?.start) && isTime(time?.end))));
 }

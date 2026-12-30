@@ -39,6 +39,7 @@ export function profileScreen() {
     el('p', {}, `${totals.hit} ${totals.hit === 1 ? 'goal' : 'goals'} hit, ${totals.missed} missed`),
     el('div', { class: 'card menu' },
       rowLink('#/history', 'History', 'Goals hit, goals missed and rewards taken'),
+      rowLink('#/quarters', 'Quarterly goals', 'Points and big rewards, past and present'),
       rowLink('#/backup', 'Backup', 'Save, restore or erase your data')),
     el('section', {},
       el('h2', {}, 'Personalize'),

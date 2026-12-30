@@ -3,11 +3,10 @@
 import { el, formatDateTime } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
 import { finish, finishLate, notDoneYet, rewardTakenEarly, stateOf, unlock } from '../goals.js';
-import { tryPin } from '../pin.js';
 import { inviteSection } from './invite.js';
-import { lockForm, pinPad } from './lock.js';
+import { lockForm } from './lock.js';
 import { missedSection } from './missed.js';
-import { shareButtons } from './share.js';
+import { unlockPanel } from './unlock.js';
 
 // refresh redraws the whole goal page.
 export function finishSection(goalId, refresh) {
@@ -71,43 +70,9 @@ function lateView(goal) {
       : "No reward this time, but you didn't give up."));
 }
 
-// For a friend who isn't with you.
-function askForPin({ name, done, reward, lock: { friend } }) {
-  const text = `I finished "${name}". Done means: ${done}. If you agree, send me the PIN you chose, so I can unlock my reward: ${reward}.`;
-  return [
-    el('p', {}, `Send ${friend} your proof, such as photos or a link. They message you the PIN if they agree.`),
-    shareButtons({ label: `Ask ${friend} for the PIN`, copyLabel: 'Copy the message', message: { text }, copy: text }),
-  ];
-}
-
 function waitingView(goal, store, error) {
   const { friend } = goal.lock;
-  const pad = pinPad(`${friend}'s PIN`);
-  const button = el('button', { type: 'button', onclick: tryUnlock }, 'Unlock reward');
-
-  async function tryUnlock() {
-    if (!pad.read()) {
-      error.textContent = 'Enter the PIN.';
-      return;
-    }
-    button.disabled = true;
-    try {
-      // Read the lock again, so wrong tries are counted correctly.
-      const current = load().goals.find(({ id }) => id === goal.id);
-      const now = new Date();
-      const { opened, lock, message } = await tryPin(current.lock, pad.read(), now);
-      if (opened) {
-        store({ lock, ...unlock(current, true, now) });
-        return;
-      }
-      updateGoal(goal.id, { lock });
-      error.textContent = message;
-    } catch (failure) {
-      error.textContent = `Couldn't check the PIN. ${failure.message}`;
-    }
-    pad.clear();
-    button.disabled = false;
-  }
+  const readGoal = () => load().goals.find(({ id }) => id === goal.id);
 
   function reject() {
     const pastDue = new Date(goal.due) <= new Date();
@@ -116,7 +81,8 @@ function waitingView(goal, store, error) {
   }
 
   function unlockAlone() {
-    if (confirm(`Unlock without ${friend}? Your history will always show it.`)) {
+    const cost = goal.points ? ` You'll get ${goal.points / 2} points instead of ${goal.points}.` : '';
+    if (confirm(`Unlock without ${friend}? Your history will always show it.${cost}`)) {
       store(unlock(goal, false, new Date()));
     }
   }
@@ -126,9 +92,14 @@ function waitingView(goal, store, error) {
     el('p', {}, `You said you finished ${formatDateTime(goal.finishedAt)}`),
     el('p', {}, `${friend} decides if it meets this:`),
     el('p', { class: 'reward' }, goal.done),
-    ...(goal.lock.remote ? askForPin(goal) : []),
-    pad.element, error, button,
+    unlockPanel({
+      item: goal,
+      readLock: () => readGoal().lock,
+      saveLock: (lock) => updateGoal(goal.id, { lock }),
+      onUnlock: (lock) => store({ lock, ...unlock(readGoal(), true, new Date()) }),
+    }),
+    error,
     el('div', { class: 'pair' },
       el('button', { type: 'button', class: 'secondary', onclick: reject }, 'Not done yet'),
-      el('button', { type: 'button', class: 'secondary', onclick: unlockAlone }, 'Unlock without PIN')));
+      el('button', { type: 'button', class: 'secondary', onclick: unlockAlone }, `Unlock without ${friend}`)));
 }

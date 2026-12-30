@@ -9,8 +9,12 @@ import {
   checkGoal, checkLog, checkMissAnswers, checkRestart, createGoal, finish, finishLate, leavesRecord,
   notDoneYet, restart, rewardTakenEarly, stateOf, unlock,
 } from './goals.js';
-import { checkNewPin, createLock, tryPin } from './pin.js';
-import { createInvite, inviteLink, readInvite, readSetupCode, setupCode } from './invite.js';
+import { checkApproval, checkNewPin, createLock, tryPin } from './pin.js';
+import {
+  approvalCode, approvalLink, createInvite, inviteLink, readApproval, readApprovalCode, readInvite, readSetupCode, setupCode,
+} from './invite.js';
+import { pointsEarned, pointsPossible } from './points.js';
+import { checkQuarter, createQuarter, openQuarter, periodOf, periodsToChoose, quarterProgress, quarterState } from './quarter.js';
 import { progressOf, statusOf } from './progress.js';
 import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, suggestSession, upcomingByDay } from './schedule.js';
 
@@ -46,7 +50,7 @@ const session = {
 };
 const calendarFor = ({ title = 'Build my app' } = {}) => buildCalendar(remindersFor({ id: 'one', name: title }, [session]), now);
 
-test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [], deletedGoals: [], settings: { name: '', theme: 'auto' } }));
+test('Storage starts empty', () => equal(load(pretendStore()), { version: 1, availability: {}, goals: [], deletedGoals: [], quarters: [], settings: { name: '', theme: 'auto' } }));
 
 test('Storage returns what was saved', () => {
   const store = pretendStore();
@@ -82,7 +86,7 @@ const morning = new Date(2026, 11, 28, 9);
 const example = {
   name: 'Build my first app', done: 'Both paths work on my phone', hours: '10',
   due: '2026-12-31T18:00', reward: 'NYE party', rewardAt: '2026-12-31T20:00',
-  sessionHours: '2', dailyHours: '4',
+  sessionHours: '2', dailyHours: '4', points: '50',
 };
 const badFields = (changes) => Object.keys(checkGoal({ ...example, ...changes }, morning));
 
@@ -457,6 +461,104 @@ test('Settings: kept in backups, and unknown colors are refused', () => {
   const text = exportBackup(morning, store);
   equal(readBackup(text).data.settings, { name: 'Sam', theme: 'night' });
   throws(() => readBackup(text.replace('"night"', '"purple"')));
+});
+
+const finishedGoal = { ...goalNow, lock: accepted.lock, ...finish(morning) };
+const request = readApproval(approvalLink('https://example.test/', finishedGoal, 'Alex').split('#/approve/')[1].split('/')[0]);
+const friendTry = await tryPin({ ...request, approval: true, wrongTries: 0, waitUntil: 0 }, '482193', morning);
+const approved = readApprovalCode(`Approved!\n\n${approvalCode(friendTry.proof)}`);
+const opensOwn = await checkApproval(accepted.lock, approved.proof);
+const samePin = await createLock('Sam', '482193');
+const opensOther = await checkApproval(samePin, approved.proof);
+const opensWithHash = await checkApproval(accepted.lock, accepted.lock.hash);
+test('Approval: the code opens its own goal, but not another goal with the same PIN', () => {
+  equal([friendTry.opened, opensOwn, opensOther], [true, true, false]);
+});
+test('Approval: what is saved on your phone is not enough to approve', () => equal(opensWithHash, false));
+test('Approval: neither the link nor the code shows the PIN, and damaged codes are refused', () => {
+  equal(JSON.stringify([request, approved]).includes('482193'), false);
+  equal([approvalCode(friendTry.proof).slice(0, -3), 'hello', code].map((text) => readApprovalCode(text).proof), [undefined, undefined, undefined]);
+  equal(['', 'abc'].map(readApproval), [undefined, undefined]);
+});
+const { approval, ...olderLock } = { ...samePin, hash: friendTry.proof, salt: request.salt };
+const olderOpens = await tryPin(olderLock, '482193', morning);
+const olderApproves = await checkApproval(olderLock, friendTry.proof);
+test('Approval: locks from before this update still open with the PIN', () => {
+  equal([olderOpens.opened, olderApproves], [true, false]);
+});
+
+const withPoints = (changes) => ({ ...goalNow, points: 50, ...changes });
+const onTime = (withFriend) => withPoints({ finishedAt: morning.toISOString(), unlockedAt: morning.toISOString(), unlockedWithFriend: withFriend });
+const lateWith = (tookReward) => {
+  const again = restart(withPoints(), { ...answers, tookReward }, next, afterDue);
+  return { ...again, ...finishLate(again, afterDue) };
+};
+test('Points: full, half without your friend, half when late, none if you took the reward', () => {
+  equal([onTime(true), onTime(false), lateWith('no'), lateWith('yes')].map(pointsEarned), [50, 25, 25, 0]);
+});
+test('Points: nothing until your friend unlocks it, and none for goals from before points', () => {
+  equal([withPoints(), withPoints(finish(morning)), { ...onTime(true), points: undefined }].map(pointsEarned), [0, 0, 0]);
+  equal(pointsPossible(restart(withPoints(), { ...answers, tookReward: 'no' }, next, afterDue)), 25);
+});
+test('Points: missing twice does not halve them twice', () => {
+  const once = restart(withPoints(), { ...answers, tookReward: 'no' }, next, afterDue);
+  const twice = restart(once, { ...answers, tookReward: '' }, next, afterDue);
+  equal(pointsEarned({ ...twice, ...finishLate(twice, afterDue) }), 25);
+});
+test('Points: 10 to 100 in tens', () => {
+  equal(['', '5', '15', '110', '0'].map((points) => badFields({ points })), Array(5).fill(['points']));
+  equal(['10', '100'].map((points) => badFields({ points })), [[], []]);
+});
+
+const spring = periodOf(new Date(2027, 1, 10));
+const quarterInput = { target: '100', reward: 'Trip', rewardAt: '2027-04-10' };
+const quarter = createQuarter(quarterInput, spring, 'q', morning);
+const doneOn = (year, month, day, points = 50) => {
+  const at = new Date(year, month - 1, day, 23, 30).toISOString();
+  return withPoints({ points, finishedAt: at, unlockedAt: new Date(2027, 3, 5).toISOString(), unlockedWithFriend: true });
+};
+const holding = (...goals) => ({ goals, deletedGoals: [], quarters: [quarter] });
+const february = new Date(2027, 1, 10);
+const april = new Date(2027, 3, 1);
+test('Quarter: names and dates, including the end of the year', () => {
+  equal(spring, { name: 'January to March 2027', start: '2027-01-01', end: '2027-03-31' });
+  equal(periodsToChoose([], morning).map(({ start }) => start), ['2026-10-01', '2027-01-01']);
+  equal(periodsToChoose([quarter], morning).map(({ start }) => start), ['2026-10-01']);
+});
+test('Quarter: the target, reward and date are checked', () => {
+  equal(checkQuarter(quarterInput, spring), {});
+  equal(Object.keys(checkQuarter({ target: '105', reward: ' ', rewardAt: '2027-03-30' }, spring)), ['target', 'reward', 'rewardAt']);
+});
+test('Quarter: points count by the day you finished, first and last day included', () => {
+  const data = holding(doneOn(2026, 12, 31), doneOn(2027, 1, 1, 20), doneOn(2027, 3, 31, 30), doneOn(2027, 4, 1));
+  const { earned, toGo } = quarterProgress(quarter, data, february);
+  equal([earned, toGo], [50, 50]);
+});
+test('Quarter: a finished goal you deleted keeps its points', () => {
+  equal(quarterProgress(quarter, { goals: [], deletedGoals: [doneOn(2027, 2, 1)] }, february).earned, 50);
+});
+test('Quarter: upcoming, active, reached early and missed', () => {
+  const enough = holding(doneOn(2027, 2, 1), doneOn(2027, 2, 2));
+  const half = holding(doneOn(2027, 2, 1));
+  equal([[half, morning], [half, february], [enough, february], [enough, april], [half, april]]
+    .map(([data, time]) => quarterState(quarter, data, time)), ['upcoming', 'active', 'reached', 'reached', 'missed']);
+  equal(quarterState(quarter, half, new Date(2027, 2, 31, 23, 59)), 'active');
+});
+test('Quarter: not missed while a friend still has to check enough points', () => {
+  const unchecked = { ...doneOn(2027, 3, 31, 100), unlockedAt: null };
+  equal(quarterState(quarter, holding(unchecked), april), 'checking');
+});
+test('Quarter: finished ones make room for the next', () => {
+  const done = { ...quarter, unlockedAt: april.toISOString(), unlockedWithFriend: true };
+  equal(openQuarter({ ...holding(), quarters: [done] }, april), undefined);
+  equal(openQuarter(holding(), april).id, 'q');
+});
+test('Quarter: kept in backups, and damaged ones are refused', () => {
+  const store = pretendStore();
+  save({ ...load(store), quarters: [quarter] }, store);
+  const text = exportBackup(morning, store);
+  equal(readBackup(text).data.quarters, [quarter]);
+  throws(() => readBackup(text.replace('"target": 100', '"target": "lots"')));
 });
 
 const failed = results.filter((result) => !result.passed).length;

@@ -4,6 +4,7 @@ import { el, formatDateTime, formatHours } from '../dom.js';
 import { load, save } from '../storage.js';
 import { leavesRecord, rewardTakenEarly, stateOf } from '../goals.js';
 import { calendarChanges } from '../calendar.js';
+import { pointsEarned, pointsPossible } from '../points.js';
 import { calendarSection } from './calendar.js';
 import { finishSection } from './finish.js';
 import { progressSection } from './progress.js';
@@ -54,11 +55,19 @@ function details(goal) {
     ...detail('Done means', goal.done),
     ...detail('Due', formatDateTime(goal.due)),
     ...detail('Reward', rewardText(goal)),
+    ...(goal.points ? detail('Points', pointsText(goal)) : []),
     ...goal.misses.flatMap((miss) => detail('Missed', formatDateTime(miss.due))),
     ...(goal.lock && goal.reward ? detail('PIN held by', goal.lock.friend) : []),
     ...(goal.invite ? detail('PIN', `Waiting for ${goal.invite.friend}'s setup code`) : []),
     ...detail('Estimated work', formatHours(goal.hours)),
     ...detail('Session limits', `Up to ${formatHours(goal.sessionHours)} each, ${formatHours(goal.dailyHours)} a day`));
+}
+
+function pointsText(goal) {
+  if (rewardTakenEarly(goal)) return `0 of ${goal.points}, because you took the reward unearned`;
+  const isFinished = goal.unlockedAt || (goal.finishedAt && !goal.reward);
+  if (isFinished) return `Earned ${pointsEarned(goal)} of ${goal.points}`;
+  return goal.reward ? String(goal.points) : `${pointsPossible(goal)} of ${goal.points}, because you missed the due date`;
 }
 
 function rewardText(goal) {

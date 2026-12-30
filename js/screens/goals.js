@@ -4,7 +4,9 @@ import { el, formatDateTime, formatHours } from '../dom.js';
 import { load } from '../storage.js';
 import { rewardTakenEarly, stateOf } from '../goals.js';
 import { progressOf } from '../progress.js';
+import { pointsEarned, pointsPossible } from '../points.js';
 import { statusText } from './progress.js';
+import { quarterCard } from './quarter.js';
 import { scene } from './scene.js';
 
 export function goalsScreen() {
@@ -19,6 +21,7 @@ export function goalsScreen() {
   return [
     scene(),
     el('h1', {}, 'Goals'),
+    quarterCard(data, now),
     hasFreeTime ? null : el('p', { class: 'notice' },
       'Start by adding your ',
       el('a', { href: '#/availability' }, 'weekly free time'),
@@ -34,10 +37,17 @@ export function goalsScreen() {
 const goalList = (goals, data, now) => el('ul', { class: 'goal-list' }, ...goals.map((goal) => (
   el('li', {},
     el('a', { class: 'card', href: `#/goal/${goal.id}` },
-      el('strong', {}, goal.name),
+      el('span', { class: 'goal-title' }, el('strong', {}, goal.name), pointsBadge(goal)),
       el('span', {}, rewardLine(goal, now)),
       el('span', {}, `Due ${formatDateTime(goal.due)}`),
       ...stateLines(goal, data, now))))));
+
+// What the goal can earn, or what it earned once it's finished.
+function pointsBadge(goal) {
+  if (!goal.points) return null;
+  const isFinished = goal.unlockedAt || (goal.finishedAt && !goal.reward);
+  return el('span', { class: 'points' }, isFinished ? `+${pointsEarned(goal)} points` : `${pointsPossible(goal)} points`);
+}
 
 function rewardLine(goal, now) {
   if (goal.reward) return `Reward: ${goal.reward}`;
