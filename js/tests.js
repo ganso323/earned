@@ -14,6 +14,7 @@ import {
   approvalCode, approvalLink, createInvite, inviteLink, readApproval, readApprovalCode, readInvite, readSetupCode, setupCode,
 } from './invite.js';
 import { pointsEarned, pointsPossible } from './points.js';
+import { placeFor, stopsOf, trailShape } from './trail.js';
 import { checkQuarter, createQuarter, openQuarter, periodOf, periodsToChoose, quarterProgress, quarterState } from './quarter.js';
 import { progressOf, statusOf } from './progress.js';
 import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, suggestSession, upcomingByDay } from './schedule.js';
@@ -559,6 +560,32 @@ test('Quarter: kept in backups, and damaged ones are refused', () => {
   const text = exportBackup(morning, store);
   equal(readBackup(text).data.quarters, [quarter]);
   throws(() => readBackup(text.replace('"target": 100', '"target": "lots"')));
+});
+
+test('Map: the trail runs from the start to the summit, with even steps', () => {
+  for (const target of [10, 100, 300, 5000]) {
+    const shape = trailShape(target);
+    equal([placeFor(shape, target, target), placeFor(shape, target + 50, target)].map(({ x, y }) => [Math.abs(x), y]), [[0, 0], [0, 0]]);
+    equal(placeFor(shape, 0, target).y, shape.depth);
+    equal(shape.line.every(({ x }) => Math.abs(x) <= 115), true);
+    equal(shape.steps, target / 10);
+  }
+  const shape = trailShape(300);
+  const heights = [0, 50, 55, 100, 200, 300].map((points) => placeFor(shape, points, 300).y);
+  equal(heights, [...heights].sort((a, b) => b - a));
+});
+test('Map: finished goals, then stops ahead in order of their due dates', () => {
+  const open = (id, due, points) => withPoints({ id, due, points });
+  const data = holding(open('b', '2027-03-20T18:00', 30), doneOn(2027, 1, 20, 20), open('a', '2027-02-20T18:00', 40));
+  const { earned, done, ahead } = stopsOf(quarter, data, february);
+  equal([earned, done.map(({ at }) => at), ahead.map(({ id, at }) => [id, at])], [20, [20], [['a', 60], ['b', 90]]]);
+});
+test('Map: a missed goal has no stop, and comes back with half its points after a restart', () => {
+  const missed = withPoints({ id: 'a', due: '2027-02-01T18:00', points: 40 });
+  const later = withPoints({ id: 'b', due: '2027-03-20T18:00', points: 30 });
+  equal(stopsOf(quarter, holding(missed, later), february).ahead.map(({ id, at }) => [id, at]), [['b', 30]]);
+  const again = restart(missed, { ...answers, tookReward: 'no' }, { ...next, due: '2027-03-01T18:00' }, february);
+  equal(stopsOf(quarter, holding(again, later), february).ahead.map(({ id, at }) => [id, at]), [['a', 20], ['b', 50]]);
 });
 
 const failed = results.filter((result) => !result.passed).length;

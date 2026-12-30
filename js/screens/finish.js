@@ -3,6 +3,7 @@
 import { el, formatDateTime } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
 import { finish, finishLate, notDoneYet, rewardTakenEarly, stateOf, unlock } from '../goals.js';
+import { celebrate } from './confetti.js';
 import { inviteSection } from './invite.js';
 import { lockForm } from './lock.js';
 import { missedSection } from './missed.js';
@@ -17,6 +18,8 @@ export function finishSection(goalId, refresh) {
     try {
       updateGoal(goalId, changes);
       refresh();
+      // Celebrate once it's truly finished: the reward is unlocked, or there was none left to unlock.
+      if (changes.unlockedAt || (changes.finishedAt && !goal.reward)) celebrate();
     } catch (failure) {
       error.textContent = `Couldn't save. ${failure.message}`;
     }

@@ -5,6 +5,7 @@ import { load, save, updateQuarter } from '../storage.js';
 import {
   asGoal, checkQuarter, createQuarter, openQuarter, periodsToChoose, quarterProgress, quarterState,
 } from '../quarter.js';
+import { celebrate } from './confetti.js';
 import { field, selectField, showErrors } from './form.js';
 import { inviteSection } from './invite.js';
 import { lockForm } from './lock.js';
@@ -39,7 +40,7 @@ function progressLines(quarter, data, now) {
   ];
 }
 
-function statusLine(state, { toGo, waiting, daysLeft }, quarter) {
+export function statusLine(state, { toGo, waiting, daysLeft }, quarter) {
   if (state === 'active') return `${toGo} points to go, ${timeLeft(daysLeft)}`;
   if (state === 'upcoming') return `Starts ${formatDateTime(quarter.start)}`;
   if (state === 'reached') return 'You reached your target. Unlock your big reward.';
@@ -65,6 +66,7 @@ export function quarterScreen(id, refresh) {
     try {
       updateQuarter(id, changes);
       refresh();
+      if (changes.unlockedAt) celebrate();
     } catch (failure) {
       error.textContent = `Couldn't save. ${failure.message}`;
     }

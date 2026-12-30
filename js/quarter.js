@@ -63,7 +63,8 @@ export function quarterProgress(quarter, { goals, deletedGoals }, now) {
   const finished = [...goals, ...deletedGoals].filter(isInside);
   const earned = sum(finished, pointsEarned);
   const waiting = goals.filter((goal) => isInside(goal) && goal.reward && !goal.unlockedAt);
-  const open = goals.filter((goal) => !goal.finishedAt && goal.due.slice(0, 10) >= quarter.start && goal.due.slice(0, 10) <= quarter.end);
+  const open = goals.filter((goal) => !goal.finishedAt && new Date(goal.due) > now
+    && goal.due.slice(0, 10) >= quarter.start && goal.due.slice(0, 10) <= quarter.end);
   const [year, month, day] = quarter.end.split('-').map(Number);
   const over = new Date(year, month - 1, day + 1); // Midnight at the end of the last day.
 
@@ -72,6 +73,9 @@ export function quarterProgress(quarter, { goals, deletedGoals }, now) {
     toGo: Math.max(0, quarter.target - earned),
     waiting: sum(waiting, pointsPossible),
     open: sum(open, pointsPossible),
+    finishedGoals: finished,
+    waitingGoals: waiting,
+    openGoals: open,
     daysLeft: Math.max(0, Math.ceil((over - now) / DAY)),
     isOver: now >= over,
     counted: finished.map((goal) => ({ name: goal.name, points: pointsEarned(goal) })).filter(({ points }) => points > 0),

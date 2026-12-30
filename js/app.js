@@ -14,10 +14,12 @@ import { historyScreen } from './screens/history.js';
 import { backupScreen } from './screens/backup.js';
 import { friendScreen } from './screens/friend.js';
 import { approveScreen } from './screens/approve.js';
+import { mapScreen } from './screens/map.js';
 import { quarterScreen, quartersScreen } from './screens/quarter.js';
 
 const tabs = [
   { name: 'goals', label: 'Goals' },
+  { name: 'map', label: 'Map' },
   { name: 'sessions', label: 'Sessions' },
   { name: 'profile', label: 'Profile' },
 ];
@@ -27,6 +29,7 @@ const screens = {
   goals: { draw: goalsScreen },
   new: { draw: newGoalScreen, tab: 'goals' },
   goal: { draw: goalDetailScreen, tab: 'goals' },
+  map: { draw: mapScreen },
   quarter: { draw: quarterScreen, tab: 'goals' },
   quarters: { draw: quartersScreen, tab: 'profile' },
   sessions: { draw: sessionsScreen },
@@ -43,8 +46,8 @@ function show() {
   const [address, id] = location.hash.replace(/^#\//, '').split('/');
   const name = Object.hasOwn(screens, address) ? address : 'goals';
   const { draw, tab, alone = false } = screens[name];
-  // On Goals, the sky continues behind the phone's clock.
-  document.documentElement.classList.toggle('sky-top', name === 'goals');
+  // On Goals and Map, the sky continues behind the phone's clock.
+  document.documentElement.classList.toggle('sky-top', ['goals', 'map'].includes(name));
   applyTheme(readSettings().theme);
 
   let content;
