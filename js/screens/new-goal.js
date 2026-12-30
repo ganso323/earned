@@ -83,7 +83,7 @@ export function newGoalScreen() {
   function warn(hours, hoursShort) {
     warned = true;
     status.textContent = `Only ${hours - hoursShort} of ${formatHours(hours)} fit in your free time before the due date. `
-      + `You're ${formatHours(hoursShort)} short. Change the goal above, or continue anyway.`;
+      + `You're ${formatHours(hoursShort)} short. Change the goal above, or continue and add sessions yourself at other times.`;
     nextButton.textContent = 'Continue anyway';
   }
 

@@ -2,14 +2,16 @@
 
 import { el, formatDay, formatHours, formatTime } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
-import { checkSession, planSessions, sessionFrom, sessionHours, unplannedHours } from '../schedule.js';
+import { checkSession, planSessions, sessionFrom, sessionHours, suggestSession, unplannedHours } from '../schedule.js';
+
+const NEW = 'new';
 
 // onChange runs after sessions change, so other parts of the page can update.
 // Returns the section, and a function that redraws it after hours are logged.
 export function sessionsSection(goalId, onChange) {
   const list = el('div', {});
   const status = el('p', { role: 'status' });
-  let editing = null;
+  let editing = null; // The id of the session you're changing, or NEW while you add one.
 
   const readGoal = () => load().goals.find(({ id }) => id === goalId);
 
@@ -27,7 +29,19 @@ export function sessionsSection(goalId, onChange) {
       unplanned > 0 && stillOpen
         ? el('button', { type: 'button', onclick: planMissing }, 'Plan the missing hours')
         : null,
+      ...(stillOpen ? addPart(goal) : []),
     ].filter(Boolean));
+  }
+
+  // Free time only guides what Earned suggests. Your own sessions can be at any time.
+  function addPart(goal) {
+    if (editing === NEW) {
+      return [el('h3', {}, 'New session'), editForm({ id: NEW, ...suggestSession(goal, new Date()) })];
+    }
+    return [
+      el('button', { type: 'button', class: 'secondary', onclick: () => edit(NEW) }, 'Add a session'),
+      el('p', { class: 'hint add-hint' }, 'Pick any time, even outside your free time.'),
+    ];
   }
 
   function sessionItem(session) {
@@ -47,7 +61,8 @@ export function sessionsSection(goalId, onChange) {
   }
 
   function editForm(session) {
-    const input = (type, label, value) => el('input', { type, value, 'aria-label': label });
+    const input = (type, label, value) => el('input', { type, value, id: `session-${label.toLowerCase()}` });
+    const labeled = (label, box) => el('div', {}, el('label', { for: box.id }, label), box);
     const date = input('date', 'Date', session.start.slice(0, 10));
     const start = input('time', 'Start', session.start.slice(11));
     const end = input('time', 'End', session.end.slice(11));
@@ -65,12 +80,13 @@ export function sessionsSection(goalId, onChange) {
         return;
       }
       editing = null;
-      store(goal.sessions.map((item) => (item.id === session.id ? { ...item, ...changed } : item)), 'Session changed.');
+      if (session.id === NEW) store([...goal.sessions, ...addIds([changed])], 'Session added.');
+      else store(goal.sessions.map((item) => (item.id === session.id ? { ...item, ...changed } : item)), 'Session changed.');
     }
 
     return el('form', { class: 'session-form', novalidate: true, onsubmit: submit },
-      date,
-      el('div', { class: 'pair' }, start, end),
+      labeled('Date', date),
+      el('div', { class: 'pair' }, labeled('Start', start), labeled('End', end)),
       error,
       el('div', { class: 'pair' },
         el('button', { type: 'submit' }, 'Save'),
@@ -98,7 +114,7 @@ export function sessionsSection(goalId, onChange) {
     });
     editing = null;
     store([...goal.sessions, ...addIds(sessions)], hoursShort
-      ? `${formatHours(hoursShort)} won't fit before the due date. Add free time, or move a session by hand.`
+      ? `${formatHours(hoursShort)} won't fit before the due date. Add a session yourself at another time, or add more free time.`
       : 'All your hours are planned.');
   }
 

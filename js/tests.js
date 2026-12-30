@@ -11,7 +11,7 @@ import {
 } from './goals.js';
 import { checkNewPin, createLock, tryPin } from './pin.js';
 import { progressOf, statusOf } from './progress.js';
-import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, upcomingByDay } from './schedule.js';
+import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, suggestSession, upcomingByDay } from './schedule.js';
 
 const results = [];
 
@@ -238,6 +238,17 @@ test("Progress: hours that don't fit your free time won't fit", () => {
 test("Progress: other goals' sessions use up free time", () => {
   const busy = { id: 'two', sessions: [28, 29, 30, 31].map((day) => ({ start: `2026-12-${day}T12:00`, end: `2026-12-${day}T22:00` })) };
   equal(statusOf(progressAt(morning, [], [], {}, { goals: [busy] })), 'wontFit');
+});
+test('Session: one outside your free time is allowed and counts as planned', () => {
+  const early = { start: '2026-12-31T08:00', end: '2026-12-31T10:00' };
+  equal(checkSession(early, example.due, exampleSessions, morning), undefined);
+  equal(statusOf(progressAt(morning, [], exampleSessions.slice(1))), 'atRisk');
+  equal(statusOf(progressAt(morning, [], [...exampleSessions.slice(1), early])), 'onTrack');
+});
+test('Session: the suggested time is the next hour and stops at midnight', () => {
+  equal(suggestSession({ sessionHours: 2 }, new Date(2026, 11, 28, 9, 20)), { start: '2026-12-28T10:00', end: '2026-12-28T12:00' });
+  equal(suggestSession({ sessionHours: 2 }, new Date(2026, 11, 28, 22, 20)), { start: '2026-12-28T23:00', end: '2026-12-29T00:00' });
+  equal(suggestSession({ sessionHours: 2 }, new Date(2026, 11, 28, 23, 20)), { start: '2026-12-29T00:00', end: '2026-12-29T02:00' });
 });
 test('Progress: with no free time entered, unplanned hours are at risk', () => {
   equal(statusOf(progressAt(morning, [], [], {}, { availability: {} })), 'atRisk');

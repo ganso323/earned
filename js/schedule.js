@@ -130,6 +130,15 @@ export function checkSession({ start, end }, due, otherSessions, now) {
   }
 }
 
+// A starting point for a session you add yourself: the next full hour, for the goal's usual length.
+// It stops at midnight, because a session stays within one day.
+export function suggestSession(goal, now) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+  const midnight = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+  const end = new Date(Math.min(start.getTime() + goal.sessionHours * HOUR, midnight.getTime()));
+  return { start: localText(start), end: localText(end) };
+}
+
 // Joins the boxes of a form into a session. Ending at 00:00 means midnight that night.
 export function sessionFrom(date, startTime, endTime) {
   if (!date || !startTime || !endTime) return { start: '', end: '' };
