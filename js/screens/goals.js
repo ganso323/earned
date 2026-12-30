@@ -35,20 +35,26 @@ const goalList = (goals, data, now) => el('ul', { class: 'goal-list' }, ...goals
   el('li', {},
     el('a', { class: 'card', href: `#/goal/${goal.id}` },
       el('strong', {}, goal.name),
-      el('span', {}, rewardLine(goal)),
+      el('span', {}, rewardLine(goal, now)),
       el('span', {}, `Due ${formatDateTime(goal.due)}`),
       ...stateLines(goal, data, now))))));
 
-function rewardLine(goal) {
+function rewardLine(goal, now) {
   if (goal.reward) return `Reward: ${goal.reward}`;
-  return rewardTakenEarly(goal) ? 'Reward taken without earning it' : 'No reward left';
+  if (rewardTakenEarly(goal)) return 'Reward taken without earning it';
+  return {
+    active: 'Reward lost: you missed the first due date',
+    missed: 'Reward already lost',
+    late: 'Finished late, with no reward',
+  }[stateOf(goal, now)];
 }
 
 function stateLines(goal, data, now) {
   const line = (text) => el('span', { class: 'status' }, text);
   const state = stateOf(goal, now);
   if (state === 'hit') return [line(goal.unlockedWithFriend ? 'Reward unlocked' : `Unlocked without ${goal.lock.friend}`)];
-  if (state === 'late') return [line('Finished late')];
+  // Without a taken reward, the reward line already says it was finished late.
+  if (state === 'late') return rewardTakenEarly(goal) ? [line('Finished late')] : [];
   if (state === 'missed') return [line('Missed. Open it to decide what happens next.')];
   if (state === 'waiting') return [line(`Waiting for ${goal.lock.friend} to check`)];
 
