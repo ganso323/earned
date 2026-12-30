@@ -20,7 +20,7 @@ export function scene() {
       <path d="M60 170 L232 38 L390 170Z" fill="var(--mountain)"/>
       <path d="M232 38 L197 65 L212 63 L223 71 L238 62 L252 70 L265 66Z" fill="var(--snow)"/>
       <path d="M0 150 Q100 122 210 146 T400 138 V190 H0Z" fill="var(--hill)"/>
-      <path d="M130 190 C150 168 262 170 254 150 C248 134 196 134 204 116 C210 102 238 98 232 44"
+      <path d="M134 182 C156 168 262 170 254 150 C248 134 196 134 204 116 C210 102 238 98 232 44"
         fill="none" stroke="var(--trail)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 9"/>
       <path d="M0 176 Q110 156 220 176 T400 168 V190 H0Z" fill="var(--front)"/>
       <path d="M36 172 l8 -20 8 20z M56 170 l6 -15 6 15z M334 168 l8 -20 8 20z M356 170 l6 -15 6 15z" fill="var(--tree)"/>
