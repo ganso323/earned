@@ -13,9 +13,12 @@ export function el(tag, attributes = {}, ...children) {
   return element;
 }
 
-// '2026-12-31T18:00' becomes something like 'Thu, Dec 31, 6:00 PM', in the phone's own style.
+// The app's text is in English, so its dates are too, whatever language the phone uses.
+const LANGUAGE = 'en-US';
+
+// '2026-12-31T18:00' becomes 'Thu, Dec 31, 6:00 PM'.
 export function formatDateTime(text) {
-  return new Date(text).toLocaleString(undefined, {
+  return new Date(text).toLocaleString(LANGUAGE, {
     weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
   });
 }
@@ -25,11 +28,11 @@ export function formatHours(hours) {
   return `${rounded} ${rounded === 1 ? 'hour' : 'hours'}`;
 }
 
-export const formatDay = (text) => new Date(text).toLocaleDateString(undefined, {
+export const formatDay = (text) => new Date(text).toLocaleDateString(LANGUAGE, {
   weekday: 'short', month: 'short', day: 'numeric',
 });
 
-export const formatTime = (text) => new Date(text).toLocaleTimeString(undefined, {
+export const formatTime = (text) => new Date(text).toLocaleTimeString(LANGUAGE, {
   hour: 'numeric', minute: '2-digit',
 });
 
