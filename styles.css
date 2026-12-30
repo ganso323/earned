@@ -12,6 +12,8 @@
   --on-accent: #ffffff;
   --error: #a32d2d;
   --bar: #ffffff;
+  --track: #173404;
+  --fill: #97c459;
 
   --sky: #b5d4f4;
   --orb: #fac775;
@@ -38,6 +40,8 @@
   --on-accent: #412402;
   --error: #ffb3ab;
   --bar: #1b1746;
+  --track: #120f33;
+  --fill: #fac775;
 
   --sky: #1b1746;
   --orb: #faeeda;
@@ -213,10 +217,10 @@ dd { margin: 0 0 .75rem; font-weight: 600; overflow-wrap: anywhere; }
 dd:last-child { margin-bottom: 0; }
 
 /* Progress */
-progress { display: block; width: 100%; height: .75rem; margin: .625rem 0 .5rem; border: 0; border-radius: .375rem; overflow: hidden; background: var(--line); appearance: none; -webkit-appearance: none; }
-progress::-webkit-progress-bar { background: var(--line); }
-progress::-webkit-progress-value { background: var(--accent); }
-progress::-moz-progress-bar { background: var(--accent); }
+progress { display: block; width: 100%; height: .75rem; margin: .625rem 0 .5rem; border: 0; border-radius: .375rem; overflow: hidden; background: var(--track); appearance: none; -webkit-appearance: none; }
+progress::-webkit-progress-bar { background: var(--track); }
+progress::-webkit-progress-value { background: var(--fill); }
+progress::-moz-progress-bar { background: var(--fill); }
 .stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin: 0 0 1.25rem; }
 
 /* Work sessions */
