@@ -199,6 +199,16 @@ nav a[aria-current] { color: var(--accent); font-weight: 700; }
   margin: calc(-1rem - env(safe-area-inset-top)) -1rem 1.25rem;
 }
 @media (min-width: 34rem) { .scene { border-radius: 0 0 1rem 1rem; } }
+
+/* On Goals, the page behind everything is sky, so the strip behind the phone's clock matches the scene.
+   The normal page color then covers the rest, out to both sides. */
+.sky-top, .sky-top body { background: var(--sky); }
+.sky-top main {
+  min-height: 100vh;
+  background: var(--page);
+  box-shadow: 0 0 0 100vmax var(--page);
+  clip-path: inset(0 -100vmax);
+}
 .scene .night-only { display: none; }
 [data-theme="night"] .scene .night-only { display: inline; }
 [data-theme="night"] .scene .day-only { display: none; }

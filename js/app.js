@@ -35,6 +35,8 @@ function show() {
   const [address, id] = location.hash.replace(/^#\//, '').split('/');
   const name = Object.hasOwn(screens, address) ? address : 'goals';
   const { draw, tab } = screens[name];
+  // On Goals, the sky continues behind the phone's clock.
+  document.documentElement.classList.toggle('sky-top', name === 'goals');
   applyTheme(readSettings().theme);
 
   let content;

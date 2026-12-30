@@ -9,8 +9,8 @@ export function applyTheme(newChoice = choice) {
   const isNight = choice === 'night' || (choice === 'auto' && phoneIsDark.matches);
   document.documentElement.dataset.theme = isNight ? 'night' : 'day';
   // Colors the strip behind the phone's clock and battery.
-  const page = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
-  document.querySelector('meta[name="theme-color"]').content = page;
+  const top = getComputedStyle(document.body).backgroundColor;
+  document.querySelector('meta[name="theme-color"]').content = top;
 }
 
 phoneIsDark.addEventListener('change', () => applyTheme());
