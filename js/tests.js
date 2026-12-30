@@ -10,7 +10,7 @@ import {
   notDoneYet, restart, rewardTakenEarly, stateOf, unlock,
 } from './goals.js';
 import { checkNewPin, createLock, tryPin } from './pin.js';
-import { progressOf } from './progress.js';
+import { progressOf, statusOf } from './progress.js';
 import { checkSession, checkTimes, localText, planSessions, sessionFrom, sortTimes, upcomingByDay } from './schedule.js';
 
 const results = [];
@@ -199,24 +199,48 @@ const logs = (...hours) => hours.map((amount, i) => ({ id: String(i), date: '202
 const exampleSessions = [[28, 12], [28, 14.5], [29, 12], [29, 14.5], [30, 12]].map(([day, hour]) => ({
   start: localText(new Date(2026, 11, day, 0, hour * 60)), end: localText(new Date(2026, 11, day, 0, hour * 60 + 120)),
 }));
-const progressAt = (time, worked = [], sessions = exampleSessions) => progressOf(
-  { ...createGoal(example, 'one', morning), sessions, logs: worked }, time);
-const pick = ({ done, left, behind, unplanned, daysLeft }) => ({ done, left, behind, unplanned, daysLeft });
+const freeWeek = Object.fromEntries([1, 2, 3, 4].map((day) => [day, [{ start: '12:00', end: '22:00' }]]));
+const progressAt = (time, worked = [], sessions = exampleSessions, changes = {}, data = {}) => progressOf(
+  { ...createGoal(example, 'one', morning), sessions, logs: worked, ...changes },
+  { availability: freeWeek, goals: [], ...data }, time);
+const pick = ({ done, left, unplanned, daysLeft }) => ({ done, left, unplanned, daysLeft });
 
-test('Progress: before any session is over, you are on track', () => {
-  equal(pick(progressAt(morning)), { done: 0, left: 10, behind: 0, unplanned: 0, daysLeft: 3 });
+test('Progress: sessions that cover all the work mean on track', () => {
+  equal(pick(progressAt(morning)), { done: 0, left: 10, unplanned: 0, daysLeft: 3 });
+  equal(statusOf(progressAt(morning)), 'onTrack');
 });
-test('Progress: a session in progress does not count against you', () => {
-  equal(progressAt(new Date(2026, 11, 28, 13)).behind, 0);
+test('Progress: a session in progress still counts as planned', () => {
+  equal(statusOf(progressAt(new Date(2026, 11, 28, 13))), 'onTrack');
 });
-test('Progress: a session that is over but not logged puts you behind', () => {
-  equal(pick(progressAt(new Date(2026, 11, 28, 14))), { done: 0, left: 10, behind: 2, unplanned: 2, daysLeft: 3 });
+test('Progress: a session that is over but not logged puts you at risk', () => {
+  const progress = progressAt(new Date(2026, 11, 28, 14));
+  equal(pick(progress), { done: 0, left: 10, unplanned: 2, daysLeft: 3 });
+  equal(statusOf(progress), 'atRisk');
 });
 test('Progress: logging the session puts you back on track', () => {
-  equal(pick(progressAt(new Date(2026, 11, 28, 14), logs(2))), { done: 2, left: 8, behind: 0, unplanned: 0, daysLeft: 3 });
+  const progress = progressAt(new Date(2026, 11, 28, 14), logs(2));
+  equal(pick(progress), { done: 2, left: 8, unplanned: 0, daysLeft: 3 });
+  equal(statusOf(progress), 'onTrack');
 });
 test('Progress: extra hours never go below zero left', () => {
-  equal(pick(progressAt(new Date(2026, 11, 31, 9), logs(8, 4))), { done: 12, left: 0, behind: 0, unplanned: 0, daysLeft: 0 });
+  const progress = progressAt(new Date(2026, 11, 31, 9), logs(8, 4));
+  equal(pick(progress), { done: 12, left: 0, unplanned: 0, daysLeft: 0 });
+  equal(statusOf(progress), 'done');
+});
+test('Progress: hours with no session are at risk while they still fit', () => {
+  equal(statusOf(progressAt(morning, [], [])), 'atRisk');
+  equal(statusOf(progressAt(morning, logs(5), [])), 'atRisk');
+});
+test("Progress: hours that don't fit your free time won't fit", () => {
+  equal(statusOf(progressAt(morning, [], [], { hours: 40 })), 'wontFit');
+  equal(statusOf(progressAt(new Date(2026, 11, 31, 17), [], [])), 'wontFit');
+});
+test("Progress: other goals' sessions use up free time", () => {
+  const busy = { id: 'two', sessions: [28, 29, 30, 31].map((day) => ({ start: `2026-12-${day}T12:00`, end: `2026-12-${day}T22:00` })) };
+  equal(statusOf(progressAt(morning, [], [], {}, { goals: [busy] })), 'wontFit');
+});
+test('Progress: with no free time entered, unplanned hours are at risk', () => {
+  equal(statusOf(progressAt(morning, [], [], {}, { availability: {} })), 'atRisk');
 });
 test('Progress: past due starts at the due time', () => {
   equal(progressAt(new Date(2026, 11, 31, 17, 59)).pastDue, false);
@@ -311,10 +335,11 @@ test('Miss: the reward is gone and the miss is recorded', () => {
   equal({ reward, tookReward, why, worthIt, logged, due },
     { reward: 'NYE party', tookReward: true, ...{ why: answers.why, worthIt: answers.worthIt }, logged: 4, due: example.due });
 });
-test('Miss: you restart on track, and a new missed session counts', () => {
+test('Miss: a session you miss after restarting is unplanned work again', () => {
   equal(stateOf(restarted, afterDue), 'active');
   const withSession = { ...restarted, sessions: [{ start: '2027-01-02T12:00', end: '2027-01-02T14:00' }] };
-  equal([progressOf(withSession, afterDue).behind, progressOf(withSession, new Date(2027, 0, 2, 15)).behind], [0, 2]);
+  const data = { availability: {}, goals: [] };
+  equal([afterDue, new Date(2027, 0, 2, 15)].map((time) => progressOf(withSession, data, time).unplanned), [4, 6]);
 });
 test('Miss: finishing later counts as late, and missing again is possible', () => {
   equal(stateOf({ ...restarted, ...finishLate(restarted, afterDue) }, afterDue), 'late');

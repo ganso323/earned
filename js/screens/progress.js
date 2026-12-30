@@ -3,16 +3,17 @@
 import { el, formatDay, formatHours } from '../dom.js';
 import { load, updateGoal } from '../storage.js';
 import { checkLog } from '../goals.js';
-import { progressOf } from '../progress.js';
+import { progressOf, statusOf } from '../progress.js';
 import { localText } from '../schedule.js';
 
-export function statusText({ left, behind, unplanned, pastDue }) {
-  if (left === 0) return 'All hours done';
-  if (pastDue) return `Past due with ${formatHours(left)} left`;
-  if (behind > 0) {
-    return `${formatHours(behind)} behind${unplanned > 0 ? '' : ', but the rest is planned'}`;
-  }
-  return unplanned > 0 ? `On track so far, ${formatHours(unplanned)} not planned` : 'On track';
+export function statusText(progress) {
+  return {
+    done: 'All hours done',
+    pastDue: `Past due with ${formatHours(progress.left)} left`,
+    onTrack: 'On track',
+    atRisk: `At risk: ${formatHours(progress.unplanned)} not planned`,
+    wontFit: "Won't fit: cut scope or move the date",
+  }[statusOf(progress)];
 }
 
 function daysText({ daysLeft, pastDue }) {
@@ -42,8 +43,9 @@ export function progressSection(goalId, onChange) {
     el('button', { type: 'submit' }, 'Log hours'));
 
   function draw() {
-    const goal = readGoal();
-    const progress = progressOf(goal, new Date());
+    const data = load();
+    const goal = data.goals.find(({ id }) => id === goalId);
+    const progress = progressOf(goal, data, new Date());
     summary.replaceChildren(
       el('p', { class: 'warning' }, statusText(progress)),
       el('progress', { max: goal.hours, value: Math.min(progress.done, goal.hours), 'aria-label': 'Hours done' }),
